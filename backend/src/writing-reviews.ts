@@ -7,6 +7,9 @@ import { aiCapabilities } from './learning-services.js';
 import { generateProductiveFeedback, teacherReviewResult } from './study.js';
 import { requireAdmin } from './admin-access.js';
 import { saveAdminAnalysis } from './admin-ai.js';
+import { lockLearner } from './learner-level.js';
+import { isPlacementLesson, refreshPlacementAfterReview } from './placement.js';
+import { placementBands } from './placement-bank.js';
 
 const id = z.string().min(1).max(128);
 const page = z.coerce.number().int().min(1).max(10000).default(1);
@@ -20,6 +23,7 @@ const submitted = {
 
 const score = z.number().int().min(0).max(100);
 const reviewInput = z.object({
+  placementBand: z.enum(placementBands).optional(),
   score,
   comment: z.string().trim().min(1, 'Hãy nhập góp ý cho học viên.').max(4000),
   criteria: z.array(z.object({
@@ -39,7 +43,7 @@ const learnerAttempt = {
   submittedAt: true,
 } as const;
 
-const adminReview = { ...teacherReviewResult, revision: true, updatedAt: true } as const;
+const adminReview = { ...teacherReviewResult, placementBand: true, revision: true, updatedAt: true } as const;
 
 export function adminReviews(db: PrismaClient, config: Config, auth: RequestHandler, aiLimit: RequestHandler, mode: ReviewMode) {
   const router = Router();
@@ -77,7 +81,7 @@ export function adminReviews(db: PrismaClient, config: Config, auth: RequestHand
 
   if (mode === 'WRITING') router.get('/:id', async (req, res) => {
     const attempt = await db.studyAttempt.findFirst({
-      where: { id: id.parse(req.params.id), ...submitted },
+      where: { id: id.parse(req.params.id), ...submission },
       select: {
         ...learnerAttempt,
         user: { select: { name: true } },
@@ -92,14 +96,14 @@ export function adminReviews(db: PrismaClient, config: Config, auth: RequestHand
     const { user, feedback, teacherReview, adminAiReview, response, ...row } = attempt;
     const answer = z.object({ text: z.string(), assignment: z.string().optional() }).parse(response);
     ok(res, {
-      ...row, ...answer, studentName: user.name,
+      ...row, ...answer, studentName: user.name, isPlacement: isPlacementLesson(row.lesson.id, mode),
       aiFeedback: adminAiReview?.feedback ?? feedback, review: teacherReview, ...aiCapabilities(config),
     });
   });
 
   if (mode === 'WRITING') router.post('/:id/ai-feedback', aiLimit, async (req, res) => {
     const attempt = await db.studyAttempt.findFirst({
-      where: { id: id.parse(req.params.id), ...submitted },
+      where: { id: id.parse(req.params.id), ...submission },
       include: { lesson: { select: { title: true, practice: true } }, adminAiReview: { select: { feedback: true } } },
     });
     if (!attempt) throw new ApiError(404, 'Không tìm thấy bài Writing đã nộp.');
@@ -111,18 +115,25 @@ export function adminReviews(db: PrismaClient, config: Config, auth: RequestHand
 
   router.put('/:id/review', async (req, res) => {
     const attemptId = id.parse(req.params.id);
-    const { publish, revision, suggestedText, ...review } = reviewInput.parse(req.body);
+    const { publish, revision, suggestedText, placementBand, ...review } = reviewInput.parse(req.body);
     const result = await db.$transaction(async (tx) => {
-      const attempt = await tx.studyAttempt.findFirst({ where: { id: attemptId, ...submission }, select: { id: true } });
+      const attempt = await tx.studyAttempt.findFirst({
+        where: { id: attemptId, ...submission }, select: { id: true, lessonId: true, userId: true },
+      });
       if (!attempt) throw new ApiError(404, 'Không tìm thấy bài ' + skill + ' đã nộp.');
+      const placement = isPlacementLesson(attempt.lessonId, mode);
+      if (placement && publish && !placementBand) throw new ApiError(400, 'Chọn mức A1–B2 cho bài đầu vào.');
+      if (!placement && placementBand) throw new ApiError(400, 'Chỉ bài đầu vào mới dùng mức xếp lớp.');
+      if (placement) await lockLearner(tx, attempt.userId);
       const data = {
-        ...review, suggestedText: suggestedText || null, reviewerId: res.locals.user.id as string,
+        ...review, placementBand: placementBand ?? null, suggestedText: suggestedText || null, reviewerId: res.locals.user.id as string,
         publishedAt: publish ? new Date() : null, revision: revision + 1,
       };
       const changed = revision === 0
         ? await tx.teacherReview.createMany({ data: { ...data, attemptId }, skipDuplicates: true })
         : await tx.teacherReview.updateMany({ where: { attemptId, revision, publishedAt: null }, data });
       if (!changed.count) throw new ApiError(409, 'Phiếu chấm đã thay đổi hoặc đã gửi. Hãy tải lại bài nộp.');
+      if (placement && publish) await refreshPlacementAfterReview(tx, attempt.userId);
       return tx.teacherReview.findUniqueOrThrow({ where: { attemptId }, select: adminReview });
     });
     ok(res, result);

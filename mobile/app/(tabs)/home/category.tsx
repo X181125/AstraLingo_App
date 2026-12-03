@@ -11,7 +11,7 @@ const visuals: Record<string, { icon: IconName; background?: string; ink?: strin
 };
 
 export default function Categories() {
-  const categories = useFocusedData<Category[]>('/categories');
+  const categories = useFocusedData<Category[]>('/me/categories');
   return (
     <LearningScreen title="Categories" back>
       <Section title="Khóa học theo kỹ năng">

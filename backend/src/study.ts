@@ -1,3 +1,4 @@
+import { lessonAtLevel } from './course-discovery.js';
 import { trackAi } from './ai-audit.js';
 import { Router, type RequestHandler } from 'express';
 import { ContentStatus, ContentType, Prisma, type PrismaClient, type StudyAttempt } from '@prisma/client';
@@ -171,6 +172,7 @@ export function studyRouter(db: PrismaClient, config: Config, auth: RequestHandl
     const input = z.object({
       view: z.enum(['explore', 'mine']).default('explore'),
       skill: skill.optional(),
+      forLevel: z.literal('me').optional(),
       q: z.string().trim().max(100).optional(),
       courseId: id.optional(),
       page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -184,6 +186,7 @@ export function studyRouter(db: PrismaClient, config: Config, auth: RequestHandl
     const items = await db.contentItem.findMany({
       where: {
         ...scope, course: { language: 'en' },
+        ...(input.forLevel && input.view === 'explore' ? { AND: [lessonAtLevel(res.locals.user.level)] } : {}),
         ...(input.skill ? { contentType: input.skill } : {}),
         ...(input.courseId ? { courseId: input.courseId } : {}),
         ...(input.q ? { title: { contains: input.q, mode: 'insensitive' } } : {}),

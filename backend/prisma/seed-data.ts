@@ -2,6 +2,7 @@ import { narrations } from './narration.js';
 import { PrismaClient, ContentType } from '@prisma/client';
 import { hash } from 'bcryptjs';
 import { practiceData } from './practice-data.js';
+import { seedCurriculum } from './seed-curriculum.js';
 
 export async function seed(db: PrismaClient, demo = false) {
   const categories = [
@@ -33,6 +34,7 @@ export async function seed(db: PrismaClient, demo = false) {
       await db.contentItem.upsert({ where: { id: lesson.id }, create: lesson, update: lesson });
     }
   }
+  await seedCurriculum(db);
   if (demo) await db.user.upsert({ where: { email: 'demo@astralingo.app' }, update: {},
     create: { name: 'Minh Anh', email: 'demo@astralingo.app', passwordHash: await hash('Astra@12345', 12) },
   });

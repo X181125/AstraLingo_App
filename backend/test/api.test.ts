@@ -1,4 +1,5 @@
 import routeContract from './mobile-routes.json' with {type:'json'};
+import { testPlacement } from './placement.js';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,6 +9,7 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { seed } from '../prisma/seed-data.js';
+import { verifyJourneys } from './journey.js';
 import type { Config } from '../src/config.js';
 
 let local: Awaited<ReturnType<typeof startPrismaDevServer>>;
@@ -42,6 +44,10 @@ after(async () => {
   } finally { await db?.$disconnect(); await local?.close(); }
 });
 
+test('four-skill placement keeps student evidence, updates the active path and isolates teacher review', async () => {
+  await testPlacement(createApp(db, testConfig(), async () => {}), db);
+});
+
 test('registration, login, protected profile, search, categories and idempotent enrollment', async () => {
   await request(app).post('/api/auth/register').send({ name: 'A', email: 'bad', password: 'short' }).expect(400);
   const registered = await request(app).post('/api/auth/register').send({ name: 'Người kiểm thử', email: ' TEST@Example.com ', password: 'First@12345' }).expect(201);
@@ -55,7 +61,8 @@ test('registration, login, protected profile, search, categories and idempotent 
   const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(200);
   assert.equal(me.body.data.id, user.id);
   const categories = await request(app).get('/api/categories').expect(200); assert.equal(categories.body.data.length, 5);
-  const courses = await request(app).get('/api/courses').expect(200); assert.equal(courses.body.data.total, 5);
+  const courses = await request(app).get('/api/courses').expect(200);
+  assert.equal(courses.body.data.total, await db.course.count({where: {language: 'en'}}));
   assert.ok(courses.body.data.items.every((course: { language: string }) => course.language === 'en'));
   await request(app).get('/api/courses?language=ja').expect(400);
   await request(app).get('/api/courses/japanese-hello').expect(404);
@@ -70,6 +77,10 @@ test('registration, login, protected profile, search, categories and idempotent 
   // Another account cannot see this enrollment.
   const second = await request(app).post('/api/auth/register').send({ name: 'Bạn thứ hai', email: 'second@example.com', password: 'Second@12345' }).expect(201);
   const secondList = await request(app).get('/api/me/enrollments').set('Authorization', `Bearer ${second.body.data.token}`).expect(200); assert.equal(secondList.body.data.length, 0);
+});
+
+test('all learner levels have playable milestones and only demonstrated mastery advances the journey', async () => {
+  await verifyJourneys(createApp(db, testConfig(), async () => {}), db);
 });
 
 test('reset is non-enumerating, rejects bad codes, consumes code once and revokes old JWT', async () => {

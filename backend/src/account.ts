@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { ApiError, ok } from './http.js';
 import { privateBucket } from './learning-services.js';
 import { studyDate } from './study.js';
+import { cefrLevels, detachPlacement, lockLearner } from './learner-level.js';
 import type { Config } from './config.js';
 
 export const publicUser = {
@@ -17,7 +18,7 @@ export const publicUser = {
 const sessionUser = { ...publicUser, tokenVersion: true } as const;
 const email = z.email().max(254);
 const name = z.string().trim().min(2).max(60);
-const userFields = z.object({ name, nativeLang: z.enum(['vi', 'en', 'other']), level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) });
+const userFields = z.object({ name, nativeLang: z.enum(['vi', 'en', 'other']), level: z.enum(cefrLevels) });
 const preferenceFields = z.object({
   goal: z.enum(['study', 'work', 'travel', 'daily']),
   ageGroup: z.enum(['under18', '18-24', '25-34', '35+']),
@@ -202,20 +203,31 @@ export function accountRouter(db: PrismaClient, config: Config, auth: RequestHan
 
   router.put('/onboarding', async (req, res) => {
     const id = res.locals.user.id as string;
-    const { preferences, ...profile } = userFields.omit({ name: true }).extend({ preferences: preferenceFields }).parse(req.body);
-    ok(res, await db.user.update({ where: { id }, data: { ...profile, preferences, onboardedAt: new Date() }, select: publicUser }));
+    const { preferences, ...profile } = userFields.omit({ name: true }).partial({ level: true })
+      .extend({ preferences: preferenceFields }).parse(req.body);
+    const user = await db.$transaction(async tx => {
+      await lockLearner(tx, id);
+      if (profile.level) await detachPlacement(tx, id, profile.level);
+      return tx.user.update({ where: { id }, data: { ...profile, preferences, onboardedAt: new Date() }, select: publicUser });
+    });
+    ok(res, user);
   });
 
   router.patch('/profile', async (req, res) => {
     const id = res.locals.user.id as string;
-    const { appearance, dailyMinutes, ...data } = userFields.partial().extend({
-      appearance: preferenceFields.shape.appearance.optional(), dailyMinutes: preferenceFields.shape.dailyMinutes.optional(),
+    const { appearance, dailyMinutes, confirmLevel, ...data } = userFields.partial().extend({
+      confirmLevel: z.boolean().optional(), appearance: preferenceFields.shape.appearance.optional(), dailyMinutes: preferenceFields.shape.dailyMinutes.optional(),
     }).parse(req.body);
-    const user = await db.user.findUniqueOrThrow({ where: { id }, select: { preferences: true } });
-    const preferences = user.preferences && typeof user.preferences === 'object' && !Array.isArray(user.preferences) ? user.preferences : {};
-    ok(res, await db.user.update({ where: { id }, data: { ...data, preferences: {
-      ...preferences, ...(appearance === undefined ? {} : { appearance }), ...(dailyMinutes === undefined ? {} : { dailyMinutes }),
-    } }, select: publicUser }));
+    const updated = await db.$transaction(async tx => {
+      await lockLearner(tx, id);
+      if (data.level) await detachPlacement(tx, id, confirmLevel ? undefined : data.level);
+      const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { preferences: true } });
+      const preferences = user.preferences && typeof user.preferences === 'object' && !Array.isArray(user.preferences) ? user.preferences : {};
+      return tx.user.update({ where: { id }, data: { ...data, preferences: {
+        ...preferences, ...(appearance === undefined ? {} : { appearance }), ...(dailyMinutes === undefined ? {} : { dailyMinutes }),
+      } }, select: publicUser });
+    });
+    ok(res, updated);
   });
 
   router.get('/progress', async (_req, res) => {

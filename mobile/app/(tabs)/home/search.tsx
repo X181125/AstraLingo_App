@@ -26,10 +26,10 @@ function SearchResults({ q = '', category, label, scope }: { q?: string; categor
   const criteria = new URLSearchParams({ page: String(page), q: query });
   const courses = useFocusedData<Page<Course>>(
     active === 'courses'
-      ? '/courses?' + criteria + (category ? '&category=' + encodeURIComponent(category) : '')
+      ? '/me/courses?' + criteria + (category ? '&category=' + encodeURIComponent(category) : '')
       : null,
   );
-  const lessons = useFocusedData<Page<StudyLesson>>(active === 'lessons' ? '/study/lessons?view=explore&' + criteria : null);
+  const lessons = useFocusedData<Page<StudyLesson>>(active === 'lessons' ? '/study/lessons?forLevel=me&view=explore&' + criteria : null);
   const result = active === 'courses' ? courses : lessons;
   const [recent, setRecent] = useState<string[]>(q ? [q] : []);
   function search(value: string) {

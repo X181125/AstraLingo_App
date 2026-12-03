@@ -67,8 +67,9 @@ export function PracticeContent({
   initialPanel?: string;
   attemptId?: string;
 }) {
-  const { panel } = useLocalSearchParams<{ panel?: string }>();
-  const [section, setSection] = useState(initialPanel ?? panel ?? 'overview');
+  const { panel, from } = useLocalSearchParams<{ panel?: string; from?: string }>();
+  const guided = from === 'journey';
+  const [section, setSection] = useState(initialPanel ?? panel ?? (guided ? 'practice' : 'overview'));
   const overview = section === 'overview';
   const auth = useAuth();
   const action = useAction();
@@ -171,7 +172,7 @@ export function PracticeContent({
   return (
     <>
       <ActionNotice action={action} />
-      {!initialPanel && (
+      {!initialPanel && !guided && (
         <Choices
           values={
             objective ? ['overview', 'practice', 'history', 'notes'] : ['overview', 'practice', 'history']
@@ -183,7 +184,7 @@ export function PracticeContent({
           onChange={setSection}
         />
       )}
-      {overview && (
+      {(overview || (guided && section === 'practice')) && (
         <Section
           title={
             objective ? (lesson.contentType === 'READING' ? 'Bài đọc' : 'Âm thanh và transcript') : 'Đề bài'
@@ -217,7 +218,7 @@ export function PracticeContent({
           </Copy>
         </Panel>
       )}
-      {(overview || section === 'practice') && objective && published && (
+      {!guided && (overview || section === 'practice') && objective && published && (
         <Button
           label="Các bộ câu hỏi và lượt làm"
           icon="albums-outline"
@@ -236,6 +237,7 @@ export function PracticeContent({
           <Button
             label="Nộp đáp án"
             loading={action.busy}
+            disabled={guided && !lesson.questions.every((_, index) => (answers[index] ?? -1) >= 0)}
             onPress={() =>
               void action.run(async () => {
                 const item = await api<Attempt>(path + '/assessment', {
@@ -245,7 +247,7 @@ export function PracticeContent({
                 });
                 setSelected(item);
                 attempts.reload();
-                if (!overview) setSection('history');
+                if (!overview) setSection(guided ? 'result' : 'history');
               })
             }
           />
@@ -412,6 +414,7 @@ export function PracticeContent({
               )}
             </Panel>
           )}
+          {guided && section === 'result' && <Button label="Về lộ trình của tôi" icon="trail-sign-outline" onPress={() => router.replace('/study')} />}
           {section === 'result' && selected && (
             <Button secondary label="Xem tất cả lượt làm" onPress={() => setSection('history')} />
           )}

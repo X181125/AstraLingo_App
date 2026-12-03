@@ -240,6 +240,7 @@ function timeline(lines, seek) {
 
 function publishedReview(review, speaking) {
   return section('Kết quả đã gửi', h('p', { class: 'metric' }, grade(review.score)),
+    review.placementBand && tag('Xếp trình độ · ' + review.placementBand, true),
     h('p', { class: 'muted' }, dateTime(review.publishedAt)),
     h('p', { class: 'paper' }, review.comment),
     review.criteria.map((item) => h('div', { class: 'criterion' },
@@ -247,11 +248,19 @@ function publishedReview(review, speaking) {
     review.suggestedText && h('div', { class: 'stack compact' }, h('h3', null, speaking ? 'Mẫu nói gợi ý' : 'Bản viết gợi ý'), h('p', { class: 'paper' }, review.suggestedText)));
 }
 
-function reviewForm(path, originalReview, signal, onPublish, speaking = false) {
+function reviewForm(path, originalReview, signal, onPublish, speaking, isPlacement) {
   let review = originalReview;
   const panel = h('div');
   const status = messageBox();
   const score = input('score', 'Điểm chính thức trên 100', { type: 'number', min: 0, max: 100, step: 1, required: true, value: review?.score });
+  const descriptors = speaking
+    ? ['Dùng từ, cụm từ quen thuộc', 'Nối câu ngắn về việc quen thuộc', 'Kể chuyện và giải thích lý do', 'Trình bày lập luận rõ, xét nhiều lựa chọn']
+    : ['Viết từ và câu đơn giản', 'Nối câu ngắn về việc quen thuộc', 'Viết đoạn liền mạch có lý do', 'Phát triển lập luận với chi tiết hỗ trợ'];
+  const band = isPlacement && h('select', { name: 'placementBand' },
+    h('option', { value: '' }, 'Chọn mức phù hợp'),
+    ['A1', 'A2', 'B1', 'B2'].map((level, index) => h('option', {
+      value: level, selected: review?.placementBand === level,
+    }, level + ' · ' + descriptors[index])));
   const comment = textarea('comment', 'Góp ý gửi học viên', review?.comment);
   comment.control.required = true;
   const suggested = textarea('suggested', speaking ? 'Mẫu nói gợi ý (tùy chọn)' : 'Bản viết gợi ý (tùy chọn)', review?.suggestedText ?? '', 15000);
@@ -280,9 +289,11 @@ function reviewForm(path, originalReview, signal, onPublish, speaking = false) {
   confirmation.append(h('p', null, 'Gửi điểm và góp ý này vào hồ sơ của học viên?'), h('div', { class: 'inline' }, send,
     button('Tiếp tục chỉnh sửa', () => { confirmation.hidden = true; }, true)));
   const form = h('form', { class: 'stack', onsubmit: (event) => { event.preventDefault(); } },
-    summary, score.field, comment.field, h('h3', null, 'Điểm theo tiêu chí (tùy chọn)'), rubric, suggested.field,
+    summary, band && h('label', null, 'Mức xếp lớp của kỹ năng này', band),
+    score.field, comment.field, h('h3', null, 'Điểm theo tiêu chí (tùy chọn)'), rubric, suggested.field,
     h('div', { class: 'inline' }, draft, publish), confirmation, status);
   async function save(sendResult) {
+    if (sendResult && band && !band.value) throw new Error('Chọn mức A1–B2 cho bài đầu vào trước khi gửi.');
     if (!form.reportValidity() || !comment.control.value.trim()) throw new Error('Nhập điểm và góp ý cho học viên.');
     const filled = criteria.filter(({ gradeField, note }) => gradeField.control.value || note.control.value.trim());
     if (filled.some(({ gradeField }) => !gradeField.control.value)) throw new Error('Nhập điểm cho tiêu chí đã có góp ý.');
@@ -290,6 +301,7 @@ function reviewForm(path, originalReview, signal, onPublish, speaking = false) {
     try {
       review = await api(path + '/review', { method: 'PUT', signal, body: {
         score: Number(score.control.value), comment: comment.control.value, suggestedText: suggested.control.value,
+        ...(band && band.value ? { placementBand: band.value } : {}),
         criteria: filled.map(({ name, gradeField, note }) => ({ name, score: Number(gradeField.control.value), comment: note.control.value })),
         revision: review?.revision ?? 0, publish: sendResult,
       } });
@@ -329,7 +341,7 @@ async function writing(main, id, signal) {
   const review = reviewForm(path, item.review, signal, () => {
     published = true;
     update();
-  });
+  }, false, item.isPlacement);
   update();
   const generate = !feedback && item.available ? button('Tạo nhận xét AI', () => void action(generate, box, async () => {
     const result = await api(path + '/ai-feedback', { method: 'POST', signal });
@@ -384,7 +396,7 @@ async function speaking(main, id, signal) {
   const review = reviewForm(path, item.review, signal, () => {
     published = true;
     update();
-  }, true);
+  }, true, item.isPlacement);
   update();
   const analyze = item.available && item.hasAudio && !item.aiFeedback ? button('Phân tích bài nói', () => void action(analyze, aiMessage, async () => {
     const response = await api(path + '/ai-feedback', { method: 'POST', signal });
