@@ -7,10 +7,16 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  LEARNER
+  ADMIN
+}
+
 model User {
   examAttempts ExamAttempt[]
   id           String   @id @default(cuid())
   email        String   @unique
+  role         UserRole @default(LEARNER)
   name         String
   passwordHash String
   avatarUrl    String?
@@ -38,6 +44,7 @@ model User {
   quizzes      QuizAttempt[]
   assessmentRuns AssessmentRun[]
   aiRequests   AiRequest[]
+  teacherReviews TeacherReview[]
 }
 
 model PasswordReset {
@@ -149,7 +156,35 @@ model StudyAttempt {
   score     Int?
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
+  teacherReview TeacherReview?
+  adminAiReview AdminAiReview?
   @@index([userId, lessonId, updatedAt])
+  @@index([mode, submittedAt, id])
+}
+
+model AdminAiReview {
+  attemptId String       @id
+  attempt   StudyAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  feedback  Json?
+  transcript Json?
+}
+
+model TeacherReview {
+  attemptId     String       @id
+  attempt       StudyAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  reviewerId    String?
+  reviewer      User?        @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+  score         Int
+  comment       String
+  criteria      Json
+  suggestedText String?
+  revision      Int          @default(1)
+  publishedAt   DateTime?
+  updatedAt     DateTime     @updatedAt
+
+  @@index([reviewerId])
+  @@index([publishedAt, attemptId])
+  @@map("WritingReview")
 }
 
 model Annotation {

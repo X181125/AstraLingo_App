@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Text } from '@/components/typography';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -23,20 +23,26 @@ import { useAppColors } from '../../../src/theme';
 type Mode = 'lookup' | 'image' | 'saved';
 
 export default function Dictionary() {
+  const { mode, q } = useLocalSearchParams<{ mode?: string; q?: string }>();
+  return <DictionaryMode key={JSON.stringify([mode, q])} selectedMode={mode} initialQuery={q} />;
+}
+
+function DictionaryMode({ selectedMode, initialQuery }: { selectedMode?: string; initialQuery?: string }) {
   const c = useAppColors();
   const { token } = useAuth();
   const action = useAction();
-  const { mode: selectedMode, q: initialQuery } = useLocalSearchParams<{ mode?: string; q?: string }>();
   const mode: Mode = selectedMode === 'image' || selectedMode === 'saved' ? selectedMode : 'lookup';
+  const explorer = selectedMode === 'lookup';
+  const home = !selectedMode;
   const [page, setPage] = useState(1);
   const [input, setInput] = useState(initialQuery ?? '');
   const [query, setQuery] = useState(initialQuery ?? '');
   const [imageWords, setImageWords] = useState<CardInput[]>([]);
   const glossary = useFocusedData<{ items: Word[]; total: number; hasMore: boolean }>(
-    mode === 'lookup' ? '/learn/dictionary?page=' + page + '&q=' + encodeURIComponent(query) : null,
+    mode === 'lookup' && (explorer || query) ? '/learn/dictionary?page=' + page + '&q=' + encodeURIComponent(query) : null,
   );
   const saved = useFocusedData<Word[]>('/study/words');
-  const ai = useFocusedData<{ gemini: boolean }>('/learn/ai/capabilities');
+  const ai = useFocusedData<{ available: boolean }>(mode === 'image' ? '/learn/ai/capabilities' : null);
 
   async function save(word: string, meaning: string) {
     await api('/study/words', {
@@ -49,7 +55,7 @@ export default function Dictionary() {
   }
 
   async function inspectImage(camera: boolean) {
-    if (camera) {
+    if (camera && Platform.OS !== 'web') {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) throw new Error('Hãy cấp quyền camera để chụp ảnh.');
     }
@@ -63,20 +69,28 @@ export default function Dictionary() {
       ? await ImagePicker.launchCameraAsync(options)
       : await ImagePicker.launchImageLibraryAsync(options);
     if (result.canceled) return;
-    const data = result.assets[0]?.base64;
+    const asset = result.assets[0];
+    const data = asset?.base64;
     if (!data || data.length > 4_194_304) throw new Error('Chọn ảnh nhỏ hơn 3 MB.');
+    const mimeType = data.startsWith('/9j/')
+      ? 'image/jpeg'
+      : data.startsWith('iVBORw0KGgo')
+        ? 'image/png'
+        : data.startsWith('UklGR') && asset.mimeType === 'image/webp'
+          ? 'image/webp'
+          : undefined;
+    if (!mimeType) throw new Error('Chọn ảnh JPEG, PNG hoặc WebP.');
+    setImageWords([]);
     const analyzed = await api<{ words: CardInput[] }>('/learn/ai', {
       token,
       method: 'POST',
       timeoutMs: 55_000,
-      body: { task: 'image-vocabulary', mimeType: 'image/jpeg', data },
+      body: { task: 'image-vocabulary', mimeType, data },
     });
     setImageWords(analyzed.words);
     if (!analyzed.words.length) action.setSuccess('Ảnh này chưa nhận diện được từ vựng.');
   }
 
-  const explorer = selectedMode === 'lookup';
-  const home = !selectedMode;
   const search = () => {
     setPage(1);
     setQuery(input.trim());
@@ -182,11 +196,11 @@ export default function Dictionary() {
             <Text style={{ fontSize: 21, fontWeight: '600', color: c.ink }}>Take or pick a photo</Text>
             <Copy>Extract English vocabulary from a picture.</Copy>
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
             <Button
               label="Gallery"
               icon="image-outline"
-              disabled={!ai.data?.gemini}
+              disabled={!ai.data?.available}
               loading={action.busy}
               onPress={() => void action.run(() => inspectImage(false))}
             />
@@ -194,11 +208,12 @@ export default function Dictionary() {
               label="Camera"
               icon="camera-outline"
               secondary
-              disabled={!ai.data?.gemini || action.busy}
+              disabled={!ai.data?.available || action.busy}
               onPress={() => void action.run(() => inspectImage(true))}
             />
           </View>
-          {!ai.data?.gemini && <Copy>Máy chủ cần cấu hình Gemini để tra từ qua ảnh.</Copy>}
+          <Pending {...ai} />
+          {ai.data?.available === false && <Copy>Tra từ qua ảnh cần dịch vụ AI. Bạn vẫn có thể tra từ bằng chữ.</Copy>}
           {imageWords.map((item, i) => (
             <Panel key={i}>
               <WordDetails word={item.front} meaning={item.back} />

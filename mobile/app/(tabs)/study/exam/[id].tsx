@@ -10,18 +10,19 @@ import { useAudioPlayer } from "expo-audio";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, StyleSheet } from "react-native";
 import { Text } from "@/components/typography";
+import { Copy } from "@/components/Learning";
+import { Button } from "@/components/UI";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { colors, heading, useAppColors } from "@/src/theme";
 
-function Button({label, onPress, disabled}: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.button, disabled && {opacity: 0.6}]}>
-    <Text style={s.buttonText}>{label}</Text></Pressable>;
-}
 function Recording({path}: { path: string }) {
   const player = useAudioPlayer(path.startsWith("https://") ? path : API_BASE_URL.replace(/\/api\/?$/, "") + path);
   return <Button label="Play recording" onPress={async () => { await player.seekTo(0); player.play(); }} />;
 }
 
 export default function ExamPage() {
+  const c = useAppColors();
+  const s = useMemo(() => makeStyles(c), [c]);
   const { token } = useAuth();
   const examApi = useMemo(() => createExamApi(token), [token]);
   const { id, attempt: attemptId, mini } = useLocalSearchParams<{ id: string; attempt?: string; mini?: string }>();
@@ -88,8 +89,9 @@ export default function ExamPage() {
   }, [attempt, remaining, busy, act]);
   const finished = !!attempt?.submittedAt;
   const answered = attempt?.answers.filter(x => x >= 0).length ?? 0;
+  const isQuiz = mini === "1" || (!!exam && !exam.paper);
   return <SafeAreaView style={s.screen}><ScrollView contentContainerStyle={[s.body,attempt?.paper && {maxWidth:1160}]}>
-    <QuizHeader title={mini === "1" ? "Mini Quiz" : "Online Exam"} onBack={() => router.replace(mini === "1" ? "/study/exam?mini=1" : "/study/exam")} />
+    <QuizHeader title={isQuiz ? "Mini Quiz" : "Online Exam"} onBack={() => router.replace(isQuiz ? "/study/exam?mini=1" : "/study/exam")} />
     <View style={s.banner}>
       <Feather name={finished ? "award" : "book-open"} size={28} color="#FFD875" />
       <Text style={s.bannerTitle}>{exam?.title ?? "Online Exam"}</Text>
@@ -104,30 +106,30 @@ export default function ExamPage() {
       <ExternalLink style={s.link} href="https://huggingface.co/datasets/allenai/sciq">Passages and questions from SciQ · Allen Institute for AI</ExternalLink>
       <ExternalLink style={s.link} href="https://creativecommons.org/licenses/by-nc/3.0/">CC BY-NC 3.0</ExternalLink>
     </View>}
-    {!!error && <View style={s.panel}><Text accessibilityRole="alert">{error}</Text>
+    {!!error && <View style={s.panel}><Text accessibilityRole="alert" style={{color:c.error}}>{error}</Text>
       {login ? <Button label="Log in" onPress={() => router.replace("/login")} />
         : <Button label="Try again" onPress={() => setReload(v => v+1)} />}</View>}
-    {!error && !exam && <Text>Loading exam…</Text>}
-    {mini === "1" && exam && !attempt && !error && <Text>Preparing your quiz…</Text>}
+    {!error && !exam && <Copy>Loading exam…</Copy>}
+    {mini === "1" && exam && !attempt && !error && <Copy>Preparing your quiz…</Copy>}
     {mini !== "1" && exam && !attempt && !attemptId && <View style={s.panel}>
       <Text style={s.title}>{exam.paper ? "Reading and Writing answer sheet" : "Before you start"}</Text>
-      <Text>{exam.questions} questions · {exam.durationMin} minutes</Text>
-      {exam.paper && <><Text>Open the booklet for the passages and questions. Return here to select A–D for both modules. Your result is the number correct out of {exam.questions}.</Text>
+      <Copy>{exam.questions} questions · {exam.durationMin} minutes</Copy>
+      {exam.paper && <><Copy>Open the booklet for the passages and questions. Return here to select A–D for both modules. Your result is the number correct out of {exam.questions}.</Copy>
       <ExternalLink style={s.link} href={(exam.paper.url+"#page="+exam.paper.modulePages[0]) as `https://${string}`}>Open official question booklet ↗</ExternalLink></>}
-      <Text>Your answers are saved as you go. When time runs out, unanswered questions score zero.</Text>
+      <Copy>Your answers are saved as you go. When time runs out, unanswered questions score zero.</Copy>
       <Button label="Start exam" disabled={busy || login} onPress={() => act(() => examApi.start(id))} /></View>}
     {attempt && <>
-      {attempt.savedSet && <Text>Using a saved question set from the provider.</Text>}
+      {attempt.savedSet && <Copy>Using a saved question set from the provider.</Copy>}
       <View style={s.panel}>
         <Text style={s.title}>{finished ? "Your score" : "Time remaining"}</Text>
         <Text style={s.heading}>{finished ? attempt.correct + " / " + attempt.questions.length :
           Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2,"0")}</Text>
-        <Text>{finished ? Math.round(100 * (attempt.correct ?? 0) / attempt.questions.length) + "% correct" : answered + " of " + attempt.questions.length + " answered"}</Text>
+        <Copy>{finished ? Math.round(100 * (attempt.correct ?? 0) / attempt.questions.length) + "% correct" : answered + " of " + attempt.questions.length + " answered"}</Copy>
         <View style={s.track}><View style={[s.fill,{width:`${100*(finished ? attempt.correct ?? 0 : answered)/attempt.questions.length}%`}]} /></View>
       </View>
-      <View style={s.panel}><Text style={s.passage}>{attempt.passage}</Text>{attempt.audio && <Recording path={attempt.audio} />}</View>
+      {(attempt.passage || attempt.audio) && <View style={s.panel}>{!!attempt.passage && <Text style={s.passage}>{attempt.passage}</Text>}{attempt.audio && <Recording path={attempt.audio} />}</View>}
       {attempt.paper ? <PaperSheet key={attempt.id} attempt={attempt} disabled={busy || remaining === 0}
-        onAnswer={(index,choice) => act(() => examApi.answer(attempt.id,index,choice,attempt.revision))} /> : attempt.questions.map((q, i) => <View key={q.prompt} style={s.panel}>
+        onAnswer={(index,choice) => act(() => examApi.answer(attempt.id,index,choice,attempt.revision))} /> : attempt.questions.map((q, i) => <View key={i} style={s.panel}>
         {q.recording && <View style={{gap:6}}>
           <Recording path={q.recording.audio} />
           <ExternalLink style={s.link} href={q.recording.sourceUrl as `https://${string}`}>Recording credits · Wikimedia Commons</ExternalLink>
@@ -135,29 +137,30 @@ export default function ExamPage() {
         </View>}
         {!!q.context && <Text style={s.passage}>{q.context}</Text>}
         <Text style={s.title}>{i+1}. {q.prompt}</Text>
-        {q.options.map((option, n) => <Pressable key={option} accessibilityRole="radio" aria-checked={attempt.answers[i]===n} accessibilityState={{checked:attempt.answers[i]===n}}
+        {q.options.map((option, n) => <Pressable key={n} accessibilityRole="radio" aria-checked={attempt.answers[i]===n} accessibilityState={{checked:attempt.answers[i]===n}}
           disabled={finished || busy || remaining === 0} style={[s.option, attempt.answers[i]===n && s.selected]}
           onPress={() => act(() => examApi.answer(attempt.id, i, n, attempt.revision))}>
-          <View style={[s.letter,attempt.answers[i]===n && {backgroundColor:"#0961F5"}]}><Text style={{fontWeight:"600",color:attempt.answers[i]===n ? "white" : "#36557F"}}>{String.fromCharCode(65+n)}</Text></View><Text style={{flex:1,color:"#202244",fontSize:15}}>{option}</Text></Pressable>)}
-        {finished && <><Text>Your answer: {q.options[attempt.answers[i]] ?? "Unanswered"}</Text>
-          <Text style={s.link}>Correct answer: {q.options[q.correct!]}</Text>{!!q.explanation && <Text>{q.explanation}</Text>}</>}
+          <View style={[s.letter,attempt.answers[i]===n && {backgroundColor:"#0961F5"}]}><Text style={{fontWeight:"600",color:attempt.answers[i]===n ? "white" : c.purpleDark}}>{String.fromCharCode(65+n)}</Text></View><Text style={{flex:1,color:c.ink,fontSize:15}}>{option}</Text></Pressable>)}
+        {finished && <><Copy>Your answer: {q.options[attempt.answers[i]] ?? "Unanswered"}</Copy>
+          <Text style={s.link}>Correct answer: {q.options[q.correct!]}</Text>{!!q.explanation && <Copy>{q.explanation}</Copy>}</>}
       </View>)}
       {finished ? <Button label="View exam history" onPress={() => router.push("/study/exam/history")} /> :
         confirmSubmit ? <View style={s.panel}><Text style={s.title}>Submit with {attempt.questions.length-answered} unanswered?</Text>
           <Button label="Submit now" disabled={busy} onPress={() => act(() => examApi.submit(attempt.id))}/>
-          <Button label="Keep working" onPress={() => setConfirmSubmit(false)}/></View> :
+          <Button secondary label="Keep working" onPress={() => setConfirmSubmit(false)}/></View> :
         <Button label="Submit exam" disabled={busy} onPress={() => answered === attempt.questions.length ? act(() => examApi.submit(attempt.id)) : setConfirmSubmit(true)} />}
     </>}
   </ScrollView></SafeAreaView>;
 }
-const s=StyleSheet.create({
-  screen:{flex:1,backgroundColor:"#F5F9FF"},body:{width:"100%",maxWidth:760,alignSelf:"center",padding:20,gap:16,paddingBottom:44},
-  banner:{borderRadius:20,backgroundColor:"#1249B0",padding:20,gap:8},bannerTitle:{fontSize:25,lineHeight:31,fontWeight:"600",color:"white"},
-  light:{fontSize:14,color:"#E1EEFF"},track:{height:7,borderRadius:4,backgroundColor:"#E8F1FF",overflow:"hidden"},fill:{height:7,backgroundColor:"#0961F5"},
-  letter:{width:32,height:32,borderRadius:12,backgroundColor:"#E8F1FF",alignItems:"center",justifyContent:"center"},
-  heading:{fontSize:27,fontFamily:"Fredoka_600SemiBold",color:"#202244"},title:{fontSize:18,fontWeight:"600",color:"#202244"},
-  panel:{padding:18,gap:12,borderRadius:18,backgroundColor:"white",borderWidth:1,borderColor:"#DFE9F7"},passage:{fontSize:16,lineHeight:24},
-  button:{alignSelf:"flex-start",backgroundColor:"#0961F5",paddingVertical:12,paddingHorizontal:18,borderRadius:10},
-  buttonText:{color:"white",fontWeight:"600"},link:{color:"#174CB2",fontFamily:"Fredoka_600SemiBold"},
-  option:{flexDirection:"row",alignItems:"center",gap:12,padding:10,borderRadius:14,borderWidth:1,borderColor:"#D0DAE8"},selected:{borderColor:"#0961F5",backgroundColor:"#E8F1FF"}
+const makeStyles = (c: typeof colors) => StyleSheet.create({
+  screen:{flex:1,backgroundColor:c.paper},body:{width:"100%",maxWidth:760,alignSelf:"center",padding:20,gap:16,paddingBottom:44},
+  banner:{borderRadius:20,backgroundColor:"#183664",padding:20,gap:8},bannerTitle:{fontSize:25,lineHeight:31,fontWeight:"600",color:"white"},
+  light:{fontSize:14,color:"#E1EEFF"},track:{height:7,borderRadius:4,backgroundColor:c.lavender,overflow:"hidden"},fill:{height:7,backgroundColor:c.purple},
+  letter:{width:32,height:32,borderRadius:12,backgroundColor:c.lavender,alignItems:"center",justifyContent:"center"},
+  heading:{fontSize:27,fontFamily:heading,color:c.ink},title:{fontSize:18,fontWeight:"600",color:c.ink},
+  panel:{padding:18,gap:12,borderRadius:18,backgroundColor:c.white,borderWidth:1,borderColor:c.border},
+  passage:{fontSize:16,lineHeight:24,color:c.ink},
+  link:{color:c.purpleDark,fontFamily:heading},
+  option:{flexDirection:"row",alignItems:"center",gap:12,padding:10,borderRadius:14,borderWidth:1,borderColor:c.border},
+  selected:{borderColor:c.purple,backgroundColor:c.lavender}
 });

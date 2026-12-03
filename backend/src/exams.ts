@@ -31,6 +31,7 @@ export function examRoutes(prisma: PrismaClient, authenticateToken: RequestHandl
   router.get("/audio/:key", async (req,res) => {
     const clip = media.get(req.params.key);
     if (!clip) return res.sendStatus(404);
+    res.set("Cross-Origin-Resource-Policy", "cross-origin");
     try {
       const response = await fetch(clip.upstream, {signal:AbortSignal.timeout(3000)});
       if (response.ok && response.headers.get("content-type")?.startsWith("audio/")) {

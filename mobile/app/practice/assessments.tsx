@@ -71,7 +71,7 @@ export function AssessmentWorkspace({
   const [title, setTitle] = useState('');
   const [draft, setDraft] = useState([emptyQuestion()]);
   const [showEditor, edit] = useState(target === 'create');
-  const capabilities = useFocusedData<{ gemini: boolean }>('/learn/ai/capabilities');
+  const capabilities = useFocusedData<{ available: boolean }>('/learn/ai/capabilities');
   async function open(attempt: Run) {
     const detail = await api<Response & { attempt: Run & { answersJson?: Selection[] } }>(
       '/' + group + '-attempts/' + attempt.id,
@@ -175,7 +175,7 @@ export function AssessmentWorkspace({
                 </Copy>
               </Panel>
             )}
-            {result && group === 'listening' && capabilities.data?.gemini && (
+            {result && group === 'listening' && capabilities.data?.available && (
               <ListeningAnalysis key={run.id} attemptId={run.id} />
             )}
             {run.questions.map((q) => (
@@ -389,7 +389,7 @@ export function AssessmentWorkspace({
                   />
                 </>
               )}
-              {capabilities.data?.gemini && (
+              {capabilities.data?.available && (
                 <Button
                   label="Tạo bộ câu hỏi bằng AI"
                   secondary

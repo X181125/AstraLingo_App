@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+ARG EXPO_PUBLIC_ADMIN_URL=
+ENV EXPO_PUBLIC_ADMIN_URL=$EXPO_PUBLIC_ADMIN_URL
 ENV EXPO_PUBLIC_API_URL=/api
 ENV CI=1
 RUN npm run typecheck && npm run export:web -- --max-workers 2

@@ -1,6 +1,6 @@
 import { API_URL } from '../src/api';
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import {
   AudioModule,
   RecordingPresets,
@@ -13,7 +13,7 @@ import {
 import * as Speech from 'expo-speech';
 import * as Documents from 'expo-document-picker';
 import { Button } from './UI';
-import { ActionNotice, Choice, Copy, Highlighted, useAction } from './Learning';
+import { ActionNotice, Choice, Copy, Highlighted, Section, useAction } from './Learning';
 import { useAuth } from '../src/auth';
 import { getPlayback, readRecording, type Recording } from '../src/audio';
 import { duration, type Transcript } from '../src/learning';
@@ -21,21 +21,30 @@ import { duration, type Transcript } from '../src/learning';
 export function Recorder({
   onRecorded,
   allowFile = false,
+  onRecordingChange,
+  disabled = false,
 }: {
   onRecorded: (recording: Recording) => void;
   allowFile?: boolean;
+  onRecordingChange?: (recording: boolean) => void;
+  disabled?: boolean;
 }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const state = useAudioRecorderState(recorder, 250);
   const action = useAction();
   const [mic, setMic] = useState(false);
+  const [needsSettings, setNeedsSettings] = useState(false);
   const [uri, setUri] = useState<string>();
   const player = useAudioPlayer(uri ?? null);
   const playback = useAudioPlayerStatus(player);
   async function stop() {
-    await recorder.stop();
-    setMic(false);
-    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+    try {
+      await recorder.stop();
+    } finally {
+      setMic(false);
+      onRecordingChange?.(false);
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+    }
     if (recorder.uri) {
       const recording = await readRecording(recorder.uri);
       setUri(recorder.uri);
@@ -49,9 +58,10 @@ export function Recorder({
   }, [mic]);
   useEffect(
     () => () => {
+      onRecordingChange?.(false);
       void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
     },
-    [],
+    [onRecordingChange],
   );
   return (
     <View style={{ gap: 10 }}>
@@ -66,19 +76,36 @@ export function Recorder({
           label={uri ? 'Ghi lại' : 'Bắt đầu ghi âm'}
           icon="mic-outline"
           loading={action.busy}
+          disabled={disabled}
           onPress={() =>
             void action.run(async () => {
+              if (Platform.OS === 'web' && !globalThis.isSecureContext) {
+                throw new Error('Trình duyệt cần HTTPS hoặc localhost để bật microphone.');
+              }
               const permission = await AudioModule.requestRecordingPermissionsAsync();
-              if (!permission.granted)
-                throw new Error('Hãy cấp quyền microphone trong cài đặt thiết bị hoặc trình duyệt.');
+              setNeedsSettings(!permission.granted && !permission.canAskAgain);
+              if (!permission.granted) {
+                throw new Error(Platform.OS === 'web'
+                  ? 'Hãy cho phép microphone trong cài đặt của trang rồi thử lại.'
+                  : 'Hãy cho phép AstraLingo dùng microphone trong Cài đặt rồi thử lại.');
+              }
               if (playback.playing) player.pause();
               await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-              await recorder.prepareToRecordAsync();
-              recorder.record();
+              try {
+                await recorder.prepareToRecordAsync();
+                recorder.record();
+              } catch (error) {
+                await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+                throw error;
+              }
               setMic(true);
+              onRecordingChange?.(true);
             })
           }
         />
+      )}
+      {needsSettings && Platform.OS !== 'web' && !mic && (
+        <Button secondary label="Mở cài đặt quyền mic" onPress={() => void action.run(Linking.openSettings)} />
       )}
       {!!uri && !mic && (
         <Button
@@ -100,7 +127,7 @@ export function Recorder({
         <Button
           secondary
           label="Chọn tệp âm thanh"
-          disabled={action.busy}
+          disabled={action.busy || disabled}
           onPress={() =>
             void action.run(async () => {
               const result = await Documents.getDocumentAsync({
@@ -137,6 +164,7 @@ export function Listen({
   audioUrl,
   initiallyShown = false,
   highlights = [],
+  feedbackCues = [],
 }: {
   initiallyShown?: boolean;
   body?: string;
@@ -144,6 +172,7 @@ export function Listen({
   audioId?: string;
   audioUrl?: string;
   highlights?: string[];
+  feedbackCues?: { second: number; comment: string }[];
 }) {
   const { token } = useAuth();
   const source = audioUrl?.startsWith('/api/') ? API_URL.replace(/\/api\/?$/, '') + audioUrl : audioUrl;
@@ -216,6 +245,14 @@ export function Listen({
             void Speech.stop();
           }}
         />
+      )}
+      {feedbackCues.length > 0 && (audioId || source) && (
+        <Section title="Nghe lại theo nhận xét">
+          {feedbackCues.map((cue, index) => (
+            <Choice key={index} label={`${duration(cue.second)} · ${cue.comment}`}
+              onPress={() => void action.run(() => play(cue.second))} />
+          ))}
+        </Section>
       )}
       {body && (
         <>

@@ -34,7 +34,7 @@ export default function Login() {
     }
   }
   return (
-    <AuthShell title="Welcome back" subtitle="">
+    <AuthShell title="Chào mừng trở lại">
       <View style={{ gap: 19 }}>
         {params.reset === 'success' && (
           <Notice success message="Mật khẩu đã được đổi. Đăng nhập để tiếp tục nhé." />

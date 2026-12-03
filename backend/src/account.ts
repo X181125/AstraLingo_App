@@ -11,7 +11,7 @@ import { studyDate } from './study.js';
 import type { Config } from './config.js';
 
 export const publicUser = {
-  id: true, name: true, email: true, nativeLang: true, targetLang: true,
+  id: true, name: true, email: true, role: true, nativeLang: true, targetLang: true,
   level: true, createdAt: true, preferences: true, onboardedAt: true,
 } as const;
 const sessionUser = { ...publicUser, tokenVersion: true } as const;
@@ -222,7 +222,14 @@ export function accountRouter(db: PrismaClient, config: Config, auth: RequestHan
     const userId = res.locals.user.id as string;
     const [summary, scores, reviewCount, days, shortQuizzes, exams] = await Promise.all([
       db.studyAttempt.groupBy({ by: ['mode', 'state'], where: { userId, state: { in: ['SUBMITTED', 'COMPLETED'] } }, _count: { _all: true } }),
-      db.studyAttempt.findMany({ where: { userId, score: { not: null } }, select: { score: true, lesson: { select: { contentType: true } } } }),
+      db.studyAttempt.findMany({
+        where: { userId, OR: [{ score: { not: null } }, { teacherReview: { publishedAt: { not: null } } }] },
+        select: {
+          score: true,
+          lesson: { select: { contentType: true } },
+          teacherReview: { select: { score: true, publishedAt: true } },
+        },
+      }),
       db.cardReview.count({ where: { userId } }),
       db.studyDay.findMany({ where: { userId }, orderBy: { day: 'desc' }, take: 366, select: { day: true } }),
       db.quizAttempt.count({ where: { userId, result: { not: Prisma.DbNull } } }),
@@ -234,7 +241,9 @@ export function accountRouter(db: PrismaClient, config: Config, auth: RequestHan
     let streak = 0;
     while (daySet.has(new Date(cursor).toISOString().slice(0, 10))) { streak++; cursor -= 86_400_000; }
     const skills = (['READING', 'LISTENING', 'SPEAKING', 'WRITING'] as const).map(skill => {
-      const values = scores.filter(item => item.lesson.contentType === skill).map(item => item.score!);
+      const values = scores.filter(item => item.lesson.contentType === skill)
+        .map(item => item.teacherReview?.publishedAt ? item.teacherReview.score : item.score)
+        .filter((value): value is number => value !== null);
       return { skill, graded: values.length, average: values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null };
     });
     ok(res, { attempts: summary.reduce((sum, item) => sum + item._count._all, 0), completedQuizzes: shortQuizzes + exams,

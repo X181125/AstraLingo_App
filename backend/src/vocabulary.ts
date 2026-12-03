@@ -4,7 +4,7 @@ import { Router, type RequestHandler } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { ApiError, ok } from './http.js';
-import { flashcard, generate } from './learning-services.js';
+import { aiCapabilities, flashcard, generate } from './learning-services.js';
 import { recordStudy } from './study.js';
 import type { Config } from './config.js';
 
@@ -52,16 +52,21 @@ export function vocabularyRouter(db: PrismaClient, config: Config, auth: Request
     const { result, total } = searchWords(q, page ?? 1);
     ok(res, page === undefined ? result : { items: result, total, hasMore: page * 24 < total });
   });
-  router.get('/ai/capabilities', (_req, res) => ok(res, { gemini: Boolean(config.GEMINI_API_KEY) }));
+  router.get('/ai/capabilities', (_req, res) => ok(res, aiCapabilities(config)));
   router.post('/ai', async (req, res) => {
     const input = z.discriminatedUnion('task', [
       z.object({ task: z.enum(['explain', 'outline', 'flashcards', 'questions', 'listening-guide', 'writing-revision']), text }),
-      z.object({ task: z.literal('image-vocabulary'), mimeType: z.literal('image/jpeg'), data: z.base64().min(16).max(4_194_304) }),
+      z.object({ task: z.literal('image-vocabulary'), mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.base64().min(16).max(4_194_304) }),
     ]).parse(req.body);
     const scoped = trackAi(config, db, res.locals.user.id, 'learn.' + input.task);
     if (input.task === 'image-vocabulary') {
       const bytes = Buffer.from(input.data, 'base64');
-      if (bytes.subarray(0, 3).toString('hex') !== 'ffd8ff') throw new ApiError(400, 'Ảnh JPEG không hợp lệ.');
+      const signatures = {
+        'image/jpeg': bytes.subarray(0, 3).toString('hex') === 'ffd8ff',
+        'image/png': bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a',
+        'image/webp': bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP',
+      };
+      if (!signatures[input.mimeType]) throw new ApiError(400, 'Tệp không khớp định dạng ảnh đã chọn.');
       return ok(res, await generate(scoped, input.task, 'Extract useful vocabulary from this image.', { mimeType: input.mimeType, data: input.data }));
     }
     return ok(res, await generate(scoped, input.task, input.text));

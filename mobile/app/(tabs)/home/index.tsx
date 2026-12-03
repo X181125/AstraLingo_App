@@ -11,13 +11,13 @@ import {
 } from 'react-native';
 import { Text } from '@/components/typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Artwork } from '@/components/Artwork';
 import { Ionicons } from '@expo/vector-icons';
 
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { api } from '../../../src/api';
+import { useAuth } from '../../../src/auth';
 import type { Category, Course } from '../../../src/types';
 import { colors, heading, useAppColors } from '../../../src/theme';
 import { Brand, Button, Notice } from '../../../components/UI';
@@ -28,6 +28,7 @@ import { HomeMentors } from '../../../components/HomeMentors';
 
 export default function Home() {
   const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const { user } = useAuth();
   const c = useAppColors();
   const st = React.useMemo(() => makeStyles(c), [c]);
 
@@ -138,8 +139,8 @@ export default function Home() {
           <SearchBox
             key={focus}
             autoFocus={focus === 'search'}
-            label="Tìm kiếm nội dung và khóa học"
-            placeholder="Search for…"
+            label="Tìm khóa học"
+            placeholder="Tìm khóa học…"
             value={query}
             onChange={setQuery}
             onSubmit={() => setDebounced(query.trim())}
@@ -157,31 +158,18 @@ export default function Home() {
           </Pressable>
         </View>
         {!filtered && (
-          <LinearGradient
-            colors={['#242147', '#37337D', '#28539D']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={st.hero}
-          >
+          <View style={st.hero}>
             <View style={st.heroCopy}>
-              <Text style={st.heroTitle}>English exam practice</Text>
-              <Text style={st.heroSub}>
-                Practise SAT Reading and Writing with a full paper or a short English quiz.
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Choose an exam"
-                onPress={() => router.push('/study/exam')}
-                style={st.heroAction}
-              >
+              {user?.name && <Text style={st.heroGreeting}>Hi, {user.name}</Text>}
+              <Text accessibilityRole="header" style={st.heroTitle}>English exam practice</Text>
+              <Text style={st.heroSub}>Take a timed SAT paper or practise with a short quiz.</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Choose an exam" onPress={() => router.push('/study/exam')} style={st.heroAction}>
                 <Text style={st.heroActionText}>Choose an exam</Text>
                 <Ionicons name="arrow-forward" size={17} color="#18365B" />
               </Pressable>
             </View>
-            <View style={st.planet}>
-              <Artwork size={90} dark />
-            </View>
-          </LinearGradient>
+            {width >= 360 && <View style={st.planet} accessible={false}><Artwork size={90} dark /></View>}
+          </View>
         )}
         {!filtered && (
           <View style={st.section}>
@@ -193,8 +181,15 @@ export default function Home() {
                 <Text style={st.link}>See all ›</Text>
               </Pressable>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/home/category')}>
-              <Text style={st.link}>English</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tìm bài luyện tiếng Anh"
+              onPress={() => router.push({ pathname: '/home/search', params: { scope: 'lessons' } })}
+              style={st.browseLessons}
+            >
+              <Ionicons name="book-outline" size={19} color={c.purpleDark} />
+              <Text style={st.browseLabel}>Tìm bài luyện tiếng Anh</Text>
+              <Ionicons name="chevron-forward" size={17} color={c.purpleDark} />
             </Pressable>
           </View>
         )}
@@ -270,6 +265,13 @@ export default function Home() {
                 </Pressable>
               )}
             </View>
+            {!!debounced && (
+              <Button
+                secondary
+                label="Tìm từ khóa này trong bài luyện"
+                onPress={() => router.push({ pathname: '/home/search', params: { scope: 'lessons', q: debounced } })}
+              />
+            )}
             {error ? (
               <View style={{ gap: 12 }}>
                 <Notice message={error} />
@@ -393,7 +395,7 @@ const makeStyles = (c: typeof colors) =>
       gap: 12,
       borderRadius: 22,
       padding: 22,
-      backgroundColor: '#0961F5',
+      backgroundColor: '#183664',
     },
     heroCopy: { flex: 1, gap: 8 },
     planet: {
@@ -405,6 +407,7 @@ const makeStyles = (c: typeof colors) =>
       justifyContent: 'center',
     },
     heroTitle: { color: '#fff', fontFamily: heading, fontSize: 25, lineHeight: 30 },
+    heroGreeting: { color: '#C5D9FC', fontSize: 14, lineHeight: 19 },
     heroSub: { color: '#F4F8FF', fontSize: 14, lineHeight: 20, maxWidth: 385 },
     heroAction: {
       alignSelf: 'flex-start',
@@ -417,6 +420,8 @@ const makeStyles = (c: typeof colors) =>
       backgroundColor: '#FFE29A',
     },
     heroActionText: { color: '#18365B', fontWeight: '700' },
+    browseLessons: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    browseLabel: { flex: 1, color: c.ink, fontSize: 15, fontWeight: '500' },
     section: { gap: 12 },
     sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
     sectionLabel: { flex: 1, gap: 2 },

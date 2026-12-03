@@ -1,7 +1,7 @@
 name: astralingo
 
 x-api-env: &api-env
-  DATABASE_URL: postgresql://astralingo:${POSTGRES_PASSWORD:?Run node scripts/docker-setup.mjs first}@postgres:5432/astralingo?schema=public
+  DATABASE_URL: "${DATABASE_URL:-postgresql://astralingo:${POSTGRES_PASSWORD:?Run node scripts/docker-setup.mjs first}@postgres:5432/astralingo?schema=public}"
   JWT_SECRET: ${JWT_SECRET:?Run node scripts/docker-setup.mjs first}
   NODE_ENV: ${NODE_ENV:-development}
   PORT: 4000
@@ -15,6 +15,7 @@ x-api-env: &api-env
   SMTP_PASS: ${SMTP_PASS:-}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
+  GEMINI_SPEAKING_MODEL: ${GEMINI_SPEAKING_MODEL:-}
   SUPABASE_URL: ${SUPABASE_URL:-}
   SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
   SUPABASE_MEDIA_BUCKET: ${SUPABASE_MEDIA_BUCKET:-astralingo-media}
@@ -54,7 +55,11 @@ services:
     build:
       context: ./backend
       target: runtime
-    environment: *api-env
+    environment:
+      <<: *api-env
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_SPEAKING_MODEL: ${OPENAI_SPEAKING_MODEL:-}
     volumes:
       - local_mail:/app/.local
     depends_on:
@@ -68,6 +73,8 @@ services:
   frontend:
     build:
       context: ./mobile
+      args:
+        EXPO_PUBLIC_ADMIN_URL: ${ADMIN_PUBLIC_URL:-}
     ports:
       - "${WEB_PORT:-8080}:80"
     volumes:
@@ -75,6 +82,19 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    restart: unless-stopped
+
+  admin-portal:
+    build: ./admin-portal
+    ports:
+      - "${ADMIN_BIND_ADDRESS:-127.0.0.1}:${ADMIN_PORT:-18089}:4100"
+    environment:
+      ADMIN_CORE_URL: http://backend:4000
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    init: true
     restart: unless-stopped
 
 volumes:

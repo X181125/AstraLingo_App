@@ -2,12 +2,14 @@
 
 Ứng dụng học tiếng Anh của nhóm NT118. Frontend dùng React Native, Expo Router và TypeScript. API Express dùng Prisma để lưu tài khoản, bài làm và tiến độ vào PostgreSQL. Giao diện và dữ liệu khởi động nằm trong repo.
 
+Giao diện dùng Fredoka làm font nhận diện. Văn bản có ký tự tiếng Việt mà Fredoka thiếu và các ô nhập liệu dùng Nunito cùng độ đậm để dấu hiển thị đồng nhất trên web và điện thoại.
+
 ## Chạy từ bản clone mới
 
-Trong lúc PR #8 đang mở, chọn branch `feature/online-exam-mini-quiz`. Cần Git, Node.js 22.12+ và Docker Desktop hoặc Docker Engine có Compose.
+Cần Git, Node.js 22.12+ và Docker Desktop hoặc Docker Engine có Compose.
 
 ```sh
-git clone --branch feature/online-exam-mini-quiz https://github.com/X181125/AstraLingo_App.git
+git clone https://github.com/X181125/AstraLingo_App.git
 cd AstraLingo_App
 node scripts/docker-setup.mjs
 docker compose up --build -d --wait
@@ -20,28 +22,71 @@ Mở [AstraLingo trên máy](http://localhost:8080), đăng ký rồi chọn m�
 | Màn hình | Có thể làm gì |
 |---|---|
 | Tài khoản | Đăng ký, đăng nhập, đổi mật khẩu bằng mã email, khôi phục và làm mới phiên. Thiết lập mục tiêu, trình độ, giao diện và thời lượng học. |
-| Home | Tìm kiếm, lọc theo kỹ năng và trình độ, mở chi tiết khóa, ghi danh rồi vào bài luyện. Mục Top Mentor dùng nhân vật minh họa để dẫn tới khóa học theo kỹ năng. |
+| Home | Tìm khóa học hoặc bài luyện, lọc khóa học theo kỹ năng và trình độ, xem chi tiết rồi ghi danh. Mục Top Mentor dùng nhân vật minh họa để dẫn tới khóa học theo kỹ năng. |
 | Học tập | Khám phá bài công khai, tạo và sửa bài cá nhân, soạn câu hỏi, xuất bản, sao chép và báo cáo. Tác giả có thể tạo nhiều bộ câu hỏi đọc/nghe, chọn bộ đang dùng và giữ lịch sử riêng cho từng lượt. |
 | Reading và Listening | Đọc đoạn văn hoặc nghe audio, mở transcript, nghe chậm, đánh dấu, lưu từ, trả lời câu hỏi và xem giải thích. Có gợi ý bài nghe theo khóa và trình độ. Năm bài nghe mẫu có sẵn audio và mốc thời gian. Bài tự soạn chỉ có transcript có thể dùng giọng đọc trên thiết bị. |
-| Speaking và Writing | Ghi và nghe lại bài nói, soạn bài viết, lưu nháp, nộp bài và xem lịch sử. Bật Gemini để chuẩn bị bài viết, góp ý bản nháp, phân tích kết quả và sinh bài luyện hoặc thẻ từ bài viết. |
+| Speaking và Writing | Ghi và nghe lại bài nói theo mốc nhận xét, soạn bài viết, lưu nháp, nộp bài và xem lịch sử. Quản trị chấm và gửi kết quả Writing vào hồ sơ học viên. Bật dịch vụ AI để chuẩn bị bài viết, góp ý bản nháp, phân tích và sinh bài luyện hoặc thẻ từ bài viết. |
 | Online Exam | Tám đề luyện SAT Reading and Writing số 4–11, mỗi đề 66 câu và hai module. Làm bài theo đồng hồ, lưu lựa chọn và xem số câu đúng cùng lịch sử. Điểm hiển thị là điểm thô. Mở đề gốc của College Board cần mạng. |
 | Mini Quiz | Chọn chủ đề để bắt đầu, trả lời, nộp và xem điểm. Bộ câu hỏi và audio dự phòng đi cùng repo để dùng khi nhà cung cấp tạm ngừng. |
 | Dictionary | Tra và duyệt từ tiếng Anh, xem nghĩa, ví dụ nếu có và lưu vào danh sách cá nhân. WordNet 3.0 cung cấp 147.306 mục tiếng Anh đã chuẩn hóa với nghĩa tiếng Anh. Một số mục phổ biến có nghĩa tiếng Việt. |
 | Flashcards | Tạo bộ thẻ, thêm và sửa thẻ, sao chép bộ công khai, lật thẻ và tự đánh giá. Ngày ôn tiếp theo được lưu riêng cho người học. |
 | Hồ sơ | Xem khóa đã ghi danh, chuỗi ngày học, số lượt làm và kết quả theo kỹ năng. Đổi thông tin tài khoản và quản lý dữ liệu cá nhân. |
 
-### Dịch vụ tùy chọn
+### Cổng quản trị
 
-- Để gửi mã đặt lại mật khẩu qua email thật, đặt `MAIL_MODE=smtp` cùng các biến `SMTP_*` và `MAIL_FROM`. Khi chạy thử với `MAIL_MODE=console`, đọc mã trong hộp thư phát triển bằng `docker compose exec backend tail -n 1 .local/mailbox.jsonl`.
-- Đặt `GEMINI_API_KEY` và `GEMINI_MODEL` để chấm nói/viết, giải thích theo ngữ cảnh, tạo bài/từ vựng và nhận diện từ qua ảnh.
-- Bản cài mặc định lưu bản ghi âm trong PostgreSQL. Có thể cấu hình bucket riêng trên Supabase Storage, hoặc bật đăng nhập mạng xã hội qua Supabase Auth bằng các biến trong [.env.docker.example](.env.docker.example).
-- Áp dụng thay đổi biến môi trường bằng `docker compose up -d`. Khi đưa lên máy chủ, dùng HTTPS và đặt đúng origin của frontend.
+Compose chạy thêm service `admin-portal` với giao diện web và phiên đăng nhập riêng tại [localhost:18089](http://localhost:18089/). Service gọi API Express qua mạng nội bộ. Backend quản lý quyền, PostgreSQL, tệp ghi âm và cấu hình AI.
+
+Đăng nhập để xem từng hồ sơ học viên, khóa đã ghi danh có Writing/Speaking và các bài đã nộp. Với Speaking, cổng có trình phát bản ghi, transcript, rubric và nhận xét theo mốc thời gian. Khi chưa có nhận xét, quản trị có thể yêu cầu AI phân tích nếu backend đã có API key.
+
+Khi triển khai qua reverse proxy HTTPS, đặt `ADMIN_ORIGIN` thành origin của cổng quản trị và `ADMIN_PUBLIC_URL` thành địa chỉ mở từ app học viên. Port local mặc định chỉ gắn vào loopback. Nếu reverse proxy chạy ở máy khác hoặc container khác, cấu hình kết nối nội bộ tới service thay vì mở cổng này trực tiếp ra Internet.
+
+### Chấm bài Writing
+
+Đăng ký tài khoản quản trị bằng email riêng. Sau khi chạy migration, cấp quyền từ máy quản lý backend rồi đăng nhập lại bằng tài khoản đó.
+
+```sh
+docker compose exec backend node dist/scripts/set-user-role.js admin@example.com ADMIN
+```
+
+Đổi `admin@example.com` thành email đã đăng ký. Dùng `LEARNER` ở đối số cuối để thu hồi quyền quản trị. Cả hai thao tác yêu cầu đăng nhập lại sau khi quyền thay đổi.
+
+1. Học viên nộp Writing. Bài xuất hiện trong **Hàng chấm Writing → Chờ chấm** của cổng quản trị.
+2. Quản trị đọc bài gốc, xem nhận xét AI sẵn có hoặc chọn **Tạo nhận xét AI** nếu đã kết nối dịch vụ AI. Quản trị có thể chép nhận xét vào phiếu, sửa điểm và góp ý, đính kèm bản viết gợi ý rồi lưu nháp.
+3. Khi chọn **Gửi kết quả** và xác nhận, phiếu xuất hiện trong **Hồ sơ → Kết quả Writing** của chính học viên. Lịch sử của bài luyện cũng hiển thị kết quả chính thức. Học viên tiếp tục xem được bài gốc và nhận xét AI tự yêu cầu.
+
+Luồng chấm thủ công chạy được với PostgreSQL và phiên đăng nhập. AI phục vụ nhận xét tham khảo. Kết quả được gửi trong ứng dụng.
+
+### Ghi âm và chấm bài Speaking
+
+1. Học viên vào một bài Speaking rồi bấm **Bắt đầu ghi âm**. Android và iOS xin quyền mic khi cần. Trên web, mở app qua HTTPS hoặc localhost.
+2. Học viên nghe lại hoặc ghi lại trước khi nộp. Nếu bật **Chấm thử với AI khi nộp**, backend gửi bản ghi tới dịch vụ AI đã cấu hình. Bài vẫn vào hàng chấm nếu AI chưa trả được kết quả.
+3. Giáo viên mở **Hàng chấm Speaking**, nghe bản ghi và xem nhận xét AI nếu có. Giáo viên chấm, sửa góp ý rồi bấm **Gửi kết quả**. Học viên xem điểm chính thức và nghe lại bản ghi trong **Hồ sơ → Kết quả Speaking**.
+
+### Kết nối dịch vụ
+
+Với Docker, điền biến vào `.env` ở thư mục gốc dự án. Khi chạy backend bằng npm, dùng `backend/.env`. Mẫu tương ứng nằm trong [.env.docker.example](.env.docker.example) và [backend/.env.example](backend/.env.example).
+
+| Dịch vụ | Cần chuẩn bị | Biến môi trường |
+|---|---|---|
+| Email đặt lại mật khẩu | Tài khoản SMTP và địa chỉ gửi đã xác minh với nhà cung cấp. Dùng cổng mà dịch vụ cung cấp, thường là 587 hoặc 465. | `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` |
+| OpenAI | API key của project OpenAI có quyền gọi API và đã thiết lập thanh toán. | `OPENAI_API_KEY`, `OPENAI_MODEL` (mặc định `gpt-5.4-mini`), `OPENAI_SPEAKING_MODEL` (mặc định `gpt-audio-1.5`) |
+| Gemini | API key từ Google AI Studio. Backend dùng Gemini khi chưa có `OPENAI_API_KEY`. App dùng cho Speaking, Writing, công cụ Reading/Listening, từ điển ảnh và sinh flashcard. | `GEMINI_API_KEY`, `GEMINI_MODEL` (mặc định `gemini-3.6-flash`), `GEMINI_SPEAKING_MODEL` (tùy chọn) |
+| Supabase Storage | Project Supabase và bucket riêng tư, mặc định tên `astralingo-media`. Backend lưu và cấp link đọc có thời hạn. Nếu chưa có bucket, cấu hình mặc định lưu audio trong PostgreSQL. | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_MEDIA_BUCKET` |
+| Google/Facebook | Bật nhà cung cấp tương ứng trong Supabase Auth, nhập OAuth Client ID và Client Secret ở Supabase, thêm URL callback của AstraLingo vào danh sách Redirect URLs. | `SUPABASE_URL`, `SUPABASE_AUTH_KEY` (publishable/anon key), `OAUTH_PROVIDERS=google,facebook`, `OAUTH_CALLBACK_URL=https://<domain>/api/auth/social/callback` |
+| PostgreSQL ngoài Docker | Copy chuỗi kết nối từ nhà cung cấp. Với Supabase, dùng kết nối trực tiếp hoặc Session pooler cổng 5432. Dùng chuỗi kết nối bạn muốn chạy migration trên đó. | `DATABASE_URL` |
+
+- **SMTP**. Sau khi lưu cấu hình, chạy `docker compose up -d backend`. Đăng ký bằng một địa chỉ bạn kiểm tra được, yêu cầu đặt lại mật khẩu và dùng mã trong hộp thư. Khi phát triển với `MAIL_MODE=console`, đọc mã tại `backend/.local/mailbox.jsonl` hoặc bằng `docker compose exec backend tail -n 1 .local/mailbox.jsonl`. Bản production yêu cầu `MAIL_MODE=smtp`.
+- **OpenAI**. Sau khi đặt `OPENAI_API_KEY`, chạy lại backend và thử **Lập dàn ý** trong Writing hoặc **Phân tích bài nói** trong cổng quản trị. `GET /api/learn/ai/capabilities` trả về `available` và `provider` cho cấu hình đang chọn. Khi chạy backend trực tiếp bằng npm, cài FFmpeg và thêm vào PATH để xử lý WebM, M4A và OGG. Docker đã cài sẵn FFmpeg.
+- **PostgreSQL ngoài**. Khi đổi `DATABASE_URL`, chạy `docker compose run --rm migrate` để tạo bảng và nạp học liệu, sau đó chạy `docker compose up -d backend`. `npm run dev:local` tự dùng database cục bộ. Để backend dùng `DATABASE_URL` trong `backend/.env`, chạy migration rồi dùng `npm --prefix backend run dev`.
+- **URL cho điện thoại**. Dùng `EXPO_PUBLIC_API_URL=https://<domain>/api` khi build ứng dụng. API key của dịch vụ AI, SMTP password, khóa service role, chuỗi database và JWT secret chỉ đặt ở backend. Đặt `CORS_ORIGINS` theo URL web khi triển khai.
+
+[Cấu hình SMTP](https://nodemailer.com/smtp) · [Tạo OpenAI API key](https://platform.openai.com/api-keys) · [Tạo Gemini API key](https://ai.google.dev/gemini-api/docs/api-key) · [Bucket riêng tư Supabase](https://supabase.com/docs/guides/storage/buckets/fundamentals) · [OAuth Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) · [Kết nối PostgreSQL Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
 ### API
 
 API phục vụ [tài liệu OpenAPI](http://localhost:8080/api/openapi.json) cho các luồng chính. Có thể nhập tệp JSON này vào Swagger Editor hoặc Postman. Đổi địa chỉ theo cổng đang chạy, ví dụ [bản 18087](http://localhost:18087/api/openapi.json).
 
-Bảng `AiRequest` lưu tài khoản, tên tính năng, tên mô hình, trạng thái và thời lượng của mỗi lượt gọi Gemini. Nội dung đề, bài viết, ảnh, bản ghi, khóa API và phản hồi toàn văn không được sao chép vào bảng này. Phản hồi chấm bài vẫn lưu cùng bài nộp. Khi xóa tài khoản, cơ sở dữ liệu xóa luôn nhật ký gắn với tài khoản đó.
+Bảng `AiRequest` lưu tài khoản, tên tính năng, tên mô hình, trạng thái và thời lượng của mỗi lượt gọi dịch vụ AI. Nội dung đề, bài viết, ảnh, bản ghi, khóa API và phản hồi toàn văn không được sao chép vào bảng này. Phản hồi chấm bài vẫn lưu cùng bài nộp. Khi xóa tài khoản, cơ sở dữ liệu xóa luôn nhật ký gắn với tài khoản đó.
 
 
 Danh sách 309 cặp phương thức và đường dẫn của bản tham chiếu nằm trong [mobile-routes.json](backend/test/mobile-routes.json). Bộ kiểm thử kiểm tra việc đăng ký đường dẫn và kiểm tra dữ liệu, quyền truy cập, lưu bài và chấm điểm trên các luồng tiêu biểu. Xem [backend/test/api.test.ts](backend/test/api.test.ts). Các nhóm API gồm `/api/auth`, `/api/account`, `/api/courses`, `/api/study`, `/api/learn` và `/api/exams`. API tài nguyên cho ứng dụng di động còn có `/api/users/me`, `/api/user-levels`, `/api/content-categories`, `/api/content-items`, `/api/words`, `/api/flashcard-decks`, `/api/flashcards` và `/api/flashcard-progress`. Các bộ đánh giá, bản nháp và trợ lý kỹ năng được phục vụ qua `/api/reading-passages`, `/api/listening-audios`, `/api/speaking-prompts`, `/api/writing-prompts` cùng các tài nguyên lượt làm/bài nộp tương ứng. API yêu cầu phiên nhận JWT bằng header `Authorization: Bearer <token>`. Kiểm tra kết nối database tại [API health](http://localhost:8080/api/health).

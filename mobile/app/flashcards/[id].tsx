@@ -78,7 +78,7 @@ function DeckContent({
 }) {
   const { token, user } = useAuth();
   const action = useAction();
-  const ai = useFocusedData<{ gemini: boolean }>('/learn/ai/capabilities');
+  const ai = useFocusedData<{ available: boolean }>('/learn/ai/capabilities');
   const [title, setTitle] = useState(deck.title);
   const [isPublic, setPublic] = useState(deck.isPublic);
   const original = deck.cards?.find((c) => c.id === cardId || String(c.publicId) === cardId);
@@ -283,10 +283,10 @@ function DeckContent({
                   />
                 </>
               )}
-              {screen === 'generate_from_text' && ai.data && !ai.data.gemini && (
-                <Copy>Configure Gemini on the server to generate cards.</Copy>
+              {screen === 'generate_from_text' && ai.data && !ai.data.available && (
+                <Copy>The server needs an AI provider to generate cards.</Copy>
               )}
-              {ai.data?.gemini && (
+              {ai.data?.available && (
                 <>
                   <Input
                     label="Chủ đề hoặc đoạn văn để sinh thẻ"
@@ -296,7 +296,7 @@ function DeckContent({
                     maxLength={10_000}
                   />
                   <Button
-                    label="Sinh thẻ bằng Gemini"
+                    label="Tạo thẻ bằng AI"
                     secondary
                     disabled={!topic.trim() || action.busy}
                     onPress={() =>

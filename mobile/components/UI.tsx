@@ -24,7 +24,7 @@ export function Brand({ small = false }: { small?: boolean }) {
           width: small ? 31 : 37,
           height: small ? 31 : 37,
           borderRadius: 12,
-          backgroundColor: '#7454D6',
+          backgroundColor: '#1252B6',
           alignItems: 'center',
           justifyContent: 'center',
           transform: [{ rotate: '-7deg' }],
@@ -33,7 +33,7 @@ export function Brand({ small = false }: { small?: boolean }) {
         <Ionicons name="sparkles" size={small ? 18 : 22} color="white" />
       </View>
       <Text style={{ fontFamily: heading, fontSize: small ? 23 : 27, color: c.ink, letterSpacing: -0.6 }}>
-        astra<Text style={{ color: '#7454D6' }}>lingo</Text>
+        astra<Text style={{ color: c.purpleDark }}>lingo</Text>
         <Text style={{ color: '#E6AE5E' }}>.</Text>
       </Text>
     </View>
@@ -55,6 +55,7 @@ export function Button({
   icon?: keyof typeof Ionicons.glyphMap;
 }) {
   const theme = useAppColors();
+  const labelColor = secondary ? theme.purpleDark : '#fff';
   return (
     <Pressable
       accessibilityRole="button"
@@ -69,11 +70,11 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={secondary ? theme.purple : 'white'} />
+        <ActivityIndicator color={labelColor} />
       ) : (
         <>
-          <Text style={[s.buttonLabel, secondary && { color: theme.purple }]}>{label}</Text>
-          {icon && <Ionicons name={icon} size={18} color={secondary ? theme.purple : 'white'} />}
+          <Text style={[s.buttonLabel, { color: labelColor }]}>{label}</Text>
+          {icon && <Ionicons name={icon} size={18} color={labelColor} />}
         </>
       )}
     </Pressable>
@@ -107,7 +108,7 @@ export function Field({
         <TextInput
           {...props}
           accessibilityLabel={label}
-          placeholderTextColor="#B0A9BA"
+          placeholderTextColor={c.muted}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           secureTextEntry={password && !visible}
@@ -147,10 +148,10 @@ export function AuthShell({
   subtitle,
   back,
   kind,
-}: React.PropsWithChildren<{ title: string; subtitle: string; kind?: string; back?: () => void }>) {
-  const page = !back ? 'Login' : kind === 'reset' ? 'Reset password' : 'Signup';
+}: React.PropsWithChildren<{ title: string; subtitle?: string; kind?: string; back?: () => void }>) {
+  const page = !back ? 'Đăng nhập' : kind === 'reset' ? 'Khôi phục tài khoản' : 'Đăng ký';
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#272645' }}>
+    <SafeAreaView style={s.authScreen}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.authBar}>
           {back && (
@@ -163,7 +164,7 @@ export function AuthShell({
               <Ionicons name="arrow-back" size={22} color="white" />
             </Pressable>
           )}
-          <Text accessibilityRole="header" style={s.authLabel}>
+          <Text style={s.authLabel}>
             {page}
           </Text>
         </View>
@@ -173,12 +174,8 @@ export function AuthShell({
           contentContainerStyle={s.authScroll}
         >
           <View style={s.authForm}>
-            {!back && (
-              <View style={{ alignItems: 'flex-start', marginBottom: 24 }}>
-                <Brand />
-              </View>
-            )}
-            {!!title && <Text style={s.authTitle}>{title}</Text>}
+            <View style={s.authBrand}><Brand /></View>
+            {!!title && <Text accessibilityRole="header" style={[s.authTitle, !subtitle && { marginBottom: 20 }]}>{title}</Text>}
             {!!subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
             {children}
           </View>
@@ -188,27 +185,29 @@ export function AuthShell({
   );
 }
 export const s = StyleSheet.create({
-  authBar: { height: 96, alignItems: 'center', justifyContent: 'center' },
+  authScreen: { flex: 1, backgroundColor: '#183664' },
+  authBar: { minHeight: 60, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 56 },
   authBack: { position: 'absolute', left: 16, padding: 10 },
-  authLabel: { color: 'white', fontFamily: heading, fontSize: 23 },
-  authBody: { backgroundColor: 'white', borderTopLeftRadius: 22, borderTopRightRadius: 22 },
-  authScroll: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 32, paddingBottom: 32 },
-  authForm: { width: '100%', maxWidth: 540 },
-  authTitle: { color: c.ink, fontFamily: heading, fontSize: 27, textAlign: 'left', marginBottom: 24 },
-  subtitle: { color: c.muted, textAlign: 'left', marginTop: 6, marginBottom: 22, fontSize: 14 },
-  label: { fontSize: 13, fontWeight: '600', color: '#514A64' },
+  authLabel: { color: 'white', fontFamily: heading, fontSize: 18, textAlign: 'center' },
+  authBody: { backgroundColor: c.paper, borderTopLeftRadius: 26, borderTopRightRadius: 26 },
+  authScroll: { alignItems: 'center', paddingHorizontal: 18, paddingVertical: 22 },
+  authForm: { width: '100%', maxWidth: 480, backgroundColor: c.white, borderColor: c.border, borderWidth: 1, borderRadius: 22, padding: 20 },
+  authBrand: { alignItems: 'flex-start', marginBottom: 18 },
+  authTitle: { color: c.ink, fontFamily: heading, fontSize: 28 },
+  subtitle: { color: c.muted, marginTop: 6, marginBottom: 19, fontSize: 15, lineHeight: 22 },
+  label: { fontSize: 14, fontWeight: '600', color: c.ink },
   inputWrap: {
-    height: 54,
+    minHeight: 54,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 12,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: c.paper,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 15,
     gap: 10,
   },
-  input: { flex: 1, minWidth: 0, height: '100%', fontSize: 14, color: c.ink },
+  input: { flex: 1, minWidth: 0, minHeight: 53, fontSize: 16, color: c.ink },
   button: {
     backgroundColor: c.purple,
     borderRadius: 15,
@@ -219,7 +218,7 @@ export const s = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
-  buttonLabel: { color: 'white', fontWeight: '700', fontSize: 15 },
+  buttonLabel: { fontWeight: '700', fontSize: 15, flexShrink: 1, textAlign: 'center' },
   secondary: { backgroundColor: c.lavender, borderColor: '#E3DBF7', borderWidth: 1 },
   notice: {
     padding: 12,
@@ -239,7 +238,7 @@ export const s = StyleSheet.create({
     backgroundColor: '#F0ECF7',
     borderRadius: 13,
   },
-  link: { color: c.purple, fontWeight: '600', fontSize: 13 },
+  link: { color: c.purpleDark, fontWeight: '600', fontSize: 14 },
   centerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
