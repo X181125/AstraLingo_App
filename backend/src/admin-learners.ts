@@ -8,6 +8,7 @@ import type { Config } from './config.js';
 import { ApiError, ok } from './http.js';
 import { aiCapabilities, generate } from './learning-services.js';
 import { generateProductiveFeedback, readAudio, teacherReviewResult } from './study.js';
+import { isPlacementLesson } from './placement.js';
 
 const id = z.string().min(1).max(128);
 const page = z.coerce.number().int().min(1).max(10000).default(1);
@@ -127,7 +128,7 @@ export function adminSpeaking(db: PrismaClient, config: Config, auth: RequestHan
         lesson: { select: { title: true, practice: true } },
         user: { select: { name: true } },
         adminAiReview: { select: { feedback: true, transcript: true } },
-        teacherReview: { select: { ...teacherReviewResult, revision: true, updatedAt: true } },
+        teacherReview: { select: { ...teacherReviewResult, placementBand: true, revision: true, updatedAt: true } },
       },
     });
     if (!attempt) throw new ApiError(404, 'Không tìm thấy bài Speaking đã nộp.');
@@ -154,7 +155,7 @@ export function adminSpeaking(db: PrismaClient, config: Config, auth: RequestHan
     ok(res, {
       id: attempt.id, userId: attempt.userId, studentName: attempt.user.name,
       lessonTitle: attempt.lesson.title, submittedAt: attempt.submittedAt,
-      assignment: answer.assignment, hasAudio: Boolean(media),
+      assignment: answer.assignment, hasAudio: Boolean(media), isPlacement: isPlacementLesson(attempt.lessonId, 'SPEAKING'),
       aiFeedback: attempt.adminAiReview?.feedback ?? attempt.feedback,
       review: attempt.teacherReview,
       transcript: transcript ?? { text: answer.transcript ?? answer.text ?? '', segments: lines },

@@ -8,7 +8,7 @@ assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'Use a lo
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
-  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  args: ['--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 });
 const sessionKey = 'astralingo.session';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -22,6 +22,7 @@ async function register(page, completeOnboarding = false) {
   await page.getByLabel('Nhập lại mật khẩu', { exact: true }).fill('Regression@12345');
   await button(page, 'Tạo tài khoản').click();
   await page.waitForURL('**/onboarding');
+  if (completeOnboarding === 'placement') return;
   if (completeOnboarding) {
     for (let step = 1; step < 7; step++) await button(page, 'Tiếp tục').click();
     await button(page, 'Hoàn tất thiết lập').click();
@@ -55,31 +56,28 @@ async function verifyLogout() {
   }
 }
 
-async function verifyPagination() {
+async function verifyLevelSearch() {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
-    await page.route('**/api/courses?*', async (route) => {
+    await register(page);
+    await page.route('**/api/me/courses?*', async route => {
       const url = new URL(route.request().url());
-      url.searchParams.set('limit', '2');
+      url.searchParams.set('limit', '1');
       await route.fulfill({ response: await route.fetch({ url: url.href }) });
     });
-    await register(page);
-    await button(page, 'Xem thêm khóa học').click();
-    await page.getByText('Lắng nghe cuộc sống', { exact: true }).waitFor();
-    await button(page, 'Danh mục Đọc hiểu').click();
-    await page.getByText('Đọc những điều thú vị', { exact: true }).waitFor();
-    await page.getByText('Lắng nghe cuộc sống', { exact: true }).waitFor({ state: 'hidden' });
+    await page.goto(new URL('/home/search', base).href);
+    await button(page, 'Trang sau').click();
+    const box = page.getByLabel('Tìm bài luyện hoặc khóa học');
+    await box.fill('bước đầu');
     const [response] = await Promise.all([
-      page.waitForResponse((r) => {
-        const url = new URL(r.url());
-        return url.pathname === '/api/courses' && !url.searchParams.has('category');
-      }),
-      button(page, 'Xóa bộ lọc').click(),
+      page.waitForResponse(r => r.url().includes('/api/me/courses?') && new URL(r.url()).searchParams.get('q') === 'bước đầu'),
+      box.press('Enter'),
     ]);
     assert.equal(new URL(response.url()).searchParams.get('page'), '1');
-    await page.getByText('Tiếng Anh từ bước đầu', { exact: true }).waitFor();
-    console.log('PASS: returning to a prior filter starts at page one');
+    assert.deepEqual((await response.json()).data.items.map(item => item.level), ['A1']);
+    await button(page, 'Xem khóa học Tiếng Anh từ bước đầu').waitFor();
+    console.log('PASS: level-filtered search and resetting pagination on a new query');
   } finally {
     await context.close();
   }
@@ -91,6 +89,7 @@ async function verifyLearning() {
     const page = await context.newPage();
     await register(page, true);
     await page.goto(new URL('/study', base).href);
+    await button(page, 'Công cụ luyện tập').click();
     await button(page, 'Mini Quiz').click();
     await page
       .getByRole('button', { name: /Grammar/i })
@@ -182,14 +181,18 @@ async function verifyNavigation() {
   try {
     const page = await ctx.newPage();
     await register(page);
-    for (const name of ['Categories', 'Popular Courses', 'Top Mentor'])
-      await page.getByRole('heading', { name, exact: true }).waitFor();
+    await button(page, 'Vào bài học').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    await button(page, 'Choose an exam').click();
-    await page.getByRole('heading', { name: 'All Tests', exact: true }).waitFor();
+    await button(page, 'Vào bài học').click();
+    await button(page, 'Da Nang').click();
+    await button(page, 'Plays badminton').click();
+    await button(page, 'Nộp đáp án').click();
+    await button(page, 'Về lộ trình của tôi').click();
+    await page.getByRole('button', {name: /Hello, world! · Đã đạt/}).waitFor();
+    await page.getByText('Mở sau khi đạt chặng trước.', {exact:true}).waitFor();
     await page.goto(new URL('/home/category', base).href);
-    await button(page, 'Đọc hiểu').click();
-    await button(page, 'Xem khóa học Đọc những điều thú vị').waitFor();
+    await button(page, 'Nghe hiểu').click();
+    await button(page, 'Xem khóa học Lắng nghe cuộc sống').waitFor();
     assert.equal(await button(page, 'Xem khóa học Viết nên câu chuyện').count(), 0);
     await page.goto(new URL('/home', base).href);
     await button(page, 'Tìm bài luyện tiếng Anh').click();
@@ -197,6 +200,7 @@ async function verifyNavigation() {
     await page.getByLabel('Tìm bài luyện hoặc khóa học').press('Enter');
     await button(page, 'Hello, world!').waitFor();
     await page.goto(new URL('/study', base).href);
+    await button(page, 'Công cụ luyện tập').click();
     await button(page, 'Reading Practice').click();
     await page.getByRole('button', { name: 'Hello, world!', exact: true }).click();
     await button(page, 'Saved words').click();
@@ -360,6 +364,51 @@ async function verifyWritingAndListeningTools() {
   }
 }
 
+async function verifyPlacement() {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['microphone'] });
+  try {
+    const page = await context.newPage();
+    await register(page, 'placement');
+    const exam = page.waitForResponse(r => new URL(r.url()).pathname === '/api/placement' && r.ok());
+    await button(page, 'Làm bài kiểm tra đầu vào').click();
+    const { questions } = (await (await exam).json()).data;
+    await button(page, 'Bắt đầu kiểm tra').click();
+    for (let index = 0; index < questions.length; index += 3) {
+      if (index === 3) {
+        await page.reload();
+        await button(page, 'Tiếp tục bài đang làm').click();
+      }
+      if (questions[index].audioUrl) {
+        await button(page, 'Phát âm thanh').click();
+        await button(page, 'Tạm dừng').waitFor();
+      }
+      for (const question of questions.slice(index, index + 3)) await button(page, question.options[0]).click();
+      await button(page, 'Tiếp tục').click();
+    }
+    await page.getByLabel('Bài viết của bạn', { exact: true }).fill('Hello, I am new here. I would like a quieter place to read after class.');
+    await button(page, 'Tiếp tục sang phần Nói').click();
+    await button(page, 'Nộp trước, bổ sung phần Nói sau').click();
+    await page.getByText('Chưa nộp', { exact: true }).waitFor();
+    await button(page, 'Bổ sung phần Nói').click();
+    await button(page, 'Bắt đầu ghi âm').click();
+    await page.getByText(/Đang ghi 0:0[1-9]/).waitFor();
+    await button(page, 'Dừng ghi âm').click();
+    await button(page, 'Nghe bản ghi mới').waitFor();
+    await button(page, 'Gửi bài nói').click();
+    await page.getByText('Chờ giáo viên', { exact: true }).nth(1).waitFor();
+    await page.reload();
+    await page.getByText('Chờ giáo viên', { exact: true }).nth(1).waitFor();
+    await button(page, 'Tiếp tục thiết lập tài khoản').click();
+    for (let step = 1; step < 7; step++) await button(page, 'Tiếp tục').click();
+    await button(page, 'Hoàn tất thiết lập').click();
+    await button(page, 'Vào trang chủ').click();
+    await button(page, 'Vào bài học').waitFor();
+    console.log('PASS: placement from registration, saved choices, playable Listening, deferred Speaking, microphone submission and personalized Home');
+  } finally {
+    await context.close();
+  }
+}
+
 async function verifyPhoneFlows() {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -386,6 +435,7 @@ async function verifyPhoneFlows() {
     await button(page, 'View exam history').click();
     await page.getByRole('button', { name: /SAT Practice Test 4/i }).waitFor();
 
+    await page.route('**/api/learn/ai/capabilities', route => route.fulfill({ json: { success: true, data: { available: false, provider: null } } }));
     await page.goto(new URL('/practice/english-first-steps-3', base).href);
     await button(page, 'Bắt đầu ghi âm').click();
     await page.getByText(/Đang ghi 0:0[1-9]/).waitFor();
@@ -403,8 +453,9 @@ async function verifyPhoneFlows() {
 }
 
 try {
+  await verifyPlacement();
   await verifyLogout();
-  await verifyPagination();
+  await verifyLevelSearch();
   await verifyLearning();
   await verifyPhoneFlows();
   await verifyNavigation();

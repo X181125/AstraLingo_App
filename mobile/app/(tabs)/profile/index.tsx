@@ -82,6 +82,8 @@ export default function Profile() {
         />
       </View>
       <StudyProgress />
+      <DiscoveryRow icon="compass-outline" title="Kiểm tra đầu vào"
+        detail="Xem mức khởi đầu và kết quả từng kỹ năng" onPress={() => router.push('/placement')} />
       <Section title="Kết quả bài nộp">
         {auth.user?.role === 'ADMIN' && (
           <DiscoveryRow icon="clipboard-outline" title={adminPortalUrl ? 'Cổng quản trị' : 'Chấm bài Writing'}

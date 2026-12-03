@@ -1,9 +1,10 @@
+import { cefrLevels as codes, lockLearner, detachPlacement } from './learner-level.js';
+import { lessonAtLevel } from './course-discovery.js';
 import { Router, type RequestHandler } from 'express';
 import { ContentStatus, ContentType, Prisma, type PrismaClient, type User } from '@prisma/client';
 import { z } from 'zod';
 import { ApiError, ok } from './http.js';
 
-const codes = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 const names = ['Beginner', 'Elementary', 'Intermediate', 'Upper intermediate', 'Advanced', 'Proficient'];
 const levels = codes.map((code, i) => ({ id: i + 1, code, name: names[i] }));
 const numeric = z.coerce.number().int().min(1).max(2147483647);
@@ -121,9 +122,16 @@ export function catalogRoutes(db: PrismaClient, auth: RequestHandler) {
         levelId: levelId.nullable().optional(),
       })
       .parse(req.body);
-    const user = await db.user.update({
-      where: { id: res.locals.user.id },
-      data: { ...data, name: fullName, level: selected ? levels[selected - 1].code : undefined },
+    const userId = res.locals.user.id as string;
+    const user = await db.$transaction(async (tx) => {
+      if (selected) {
+        await lockLearner(tx, userId);
+        await detachPlacement(tx, userId, levels[selected - 1].code);
+      }
+      return tx.user.update({
+        where: { id: userId },
+        data: { ...data, name: fullName, level: selected ? levels[selected - 1].code : undefined },
+      });
     });
     ok(res, userView(user));
   });
@@ -169,7 +177,7 @@ export function catalogRoutes(db: PrismaClient, auth: RequestHandler) {
     const where: Prisma.ContentItemWhereInput = {
       AND: [
         scope,
-        ...(code ? [{ OR: [{ levelCode: code }, { levelCode: null, course: { level: code } }] }] : []),
+        ...(code ? [lessonAtLevel(code)] : []),
         ...(q.isPublic === undefined
           ? []
           : [q.isPublic ? published : { isPublic: false, ownerId: { not: null } }]),

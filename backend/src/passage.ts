@@ -1,3 +1,4 @@
+import { lessonAtLevel } from './course-discovery.js';
 import { Router, type RequestHandler } from 'express';
 import { Prisma, type Annotation, type ContentItem, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';
@@ -117,7 +118,7 @@ export function passageRoutes(db: PrismaClient, auth: RequestHandler) {
       const userId = res.locals.user.id,
         row = await getLesson(req.params.id, userId);
       const limit = key.max(30).default(5).parse(req.query.limit);
-      const where = { ...visible(userId), id: { not: row.id } };
+      const where = { ...visible(userId), id: { not: row.id }, AND: [lessonAtLevel(res.locals.user.level)] };
       if (skill !== 'listening') {
         const rows = await db.contentItem.findMany({
           where,
@@ -129,18 +130,16 @@ export function passageRoutes(db: PrismaClient, auth: RequestHandler) {
 
       const published = { ...where, status: 'PUBLISHED' as const };
       const orderBy = [{ order: 'asc' as const }, { id: 'asc' as const }];
-      const level = row.levelCode ?? row.estimatedCefr;
       const items: (ReturnType<typeof detail> & { reason: string })[] = [];
-      const groups: { filter: Prisma.ContentItemWhereInput; reason: string }[] = [
+      const groups = [
         { filter: { courseId: row.courseId }, reason: 'SAME_COURSE' },
-        ...(level ? [{ filter: { OR: [{ levelCode: level }, { estimatedCefr: level }] }, reason: 'SAME_LEVEL' }] : []),
-        { filter: {}, reason: 'MORE_LISTENING' },
+        { filter: {}, reason: 'SAME_LEVEL' },
       ];
       const seen = [row.id];
       for (const { filter, reason } of groups) {
         if (items.length === limit) break;
         const matches = await db.contentItem.findMany({
-          where: { ...published, AND: [filter], id: { notIn: seen } },
+          where: { ...published, AND: [...where.AND, filter], id: { notIn: seen } },
           orderBy,
           take: limit - items.length,
         });

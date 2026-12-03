@@ -1,3 +1,6 @@
+import { cefrLevels } from './learner-level.js';
+import { placementBands } from './placement-bank.js';
+
 type Schema = Record<string, unknown>;
 type Method = 'get' | 'post' | 'put' | 'patch';
 type Operation = {
@@ -260,17 +263,53 @@ document('post', '/study/attempts/{id}/feedback', {
 });
 document('get', '/admin/speaking', { summary: 'Hàng chấm Speaking của giáo viên', statuses: [200, 403] });
 document('get', '/admin/speaking/{id}', { summary: 'Bài nói và đánh giá dành cho giáo viên', statuses: [200, 403, 404] });
-document('put', '/admin/speaking/{id}/review', {
-  summary: 'Lưu nháp hoặc gửi điểm Speaking cho học viên',
+const placementBand = choice(...placementBands);
+for (const mode of ['speaking', 'writing']) document('put', '/admin/' + mode + '/{id}/review', {
+  summary: 'Lưu nháp hoặc gửi điểm. Giáo viên chọn placementBand khi gửi kết quả bài đầu vào.',
   statuses: [200, 403, 404, 409],
   body: requestBody(object({
     score: { ...integer, minimum: 0, maximum: 100 },
     comment: string,
     criteria: array(object({ name: string, score: integer, comment: string })),
     suggestedText: string,
+    placementBand,
     revision: integer,
     publish: { type: 'boolean' },
   }, ['score', 'comment', 'revision'])),
+});
+const productivePlacement = object({
+  status: choice('missing', 'pending', 'reviewed'),
+  level: { oneOf: [placementBand, { type: 'null' }] },
+  attemptId: { type: ['string', 'null'] },
+});
+const placementResult = object({
+  level: placementBand, reading: placementBand, listening: placementBand,
+  readingBelowA1: { type: 'boolean' }, listeningBelowA1: { type: 'boolean' },
+  writing: productivePlacement, speaking: productivePlacement,
+});
+document('get', '/placement', {
+  summary: 'Lấy đề đầu vào và kết quả hiện có của học viên',
+  response: object({
+    version: string, writingPrompt: string, speakingPrompt: string,
+    questions: array(object({
+      id: string, skill: choice('READING', 'LISTENING'), level: placementBand, text: string,
+      passage: string, audioUrl: string, options: array(string),
+    }, ['id', 'skill', 'level', 'text', 'options'])),
+    result: { oneOf: [placementResult, { type: 'null' }] },
+  }),
+});
+document('post', '/placement/submit', {
+  summary: 'Nộp bài đầu vào và nhận cấp khởi đầu. Có thể bổ sung bản ghi sau.',
+  statuses: [200, 409],
+  body: requestBody(object({
+    version: string, answers: { type: 'object', additionalProperties: { ...integer, minimum: 0 } },
+    writingText: { ...string, minLength: 10, maxLength: 5000 }, audioId: string,
+  }, ['version', 'answers', 'writingText'])),
+  response: placementResult,
+});
+document('post', '/placement/speaking', {
+  summary: 'Bổ sung bản ghi Speaking đã tải lên bằng tài khoản này',
+  statuses: [200, 409], body: requestBody(object({ audioId: string })), response: placementResult,
 });
 document('get', '/speaking/results', { summary: 'Kết quả Speaking đã gửi cho học viên', parameters: [page] });
 document('get', '/speaking/results/{id}', { summary: 'Phiếu chấm và mã bản ghi của học viên', statuses: [200, 404] });
@@ -309,6 +348,23 @@ document('post', '/exams/attempts/{id}/submit', {
   summary: 'Nộp đề và nhận điểm',
   statuses: [200, 404, 409],
 });
+
+const journeyLevel = choice(...cefrLevels);
+const journeyLesson = object({
+  id: string, title: string, skill: choice('reading', 'listening', 'speaking', 'writing'),
+  minutes: integer, status: choice('locked', 'available', 'completed', 'in_review'),
+});
+const journey = object({
+  level: journeyLevel, nextLevel: { oneOf: [journeyLevel, { type: 'null' }] }, canAdvance: { type: 'boolean' },
+  masteryScore: integer, nextLesson: { oneOf: [journeyLesson, { type: 'null' }] },
+  milestones: array(object({ id: string, title: string, description: string,
+    status: choice('locked', 'current', 'completed'), lessons: array(journeyLesson) })),
+});
+document('get', '/journey', { summary: 'Lộ trình và tiến độ theo trình độ hiện tại', response: journey });
+document('post', '/journey/advance', { summary: 'Mở trình độ kế tiếp sau khi đạt tất cả các chặng', statuses: [200, 409],
+  body: requestBody(object({ level: journeyLevel })), response: journey });
+document('get', '/me/courses', { summary: 'Tìm khóa học ở trình độ hiện tại', parameters: [query, page] });
+document('get', '/me/categories', { summary: 'Danh mục có khóa học ở trình độ hiện tại' });
 
 export const openApiDocument = {
   openapi: '3.1.0',
