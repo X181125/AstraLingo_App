@@ -1,18 +1,37 @@
 import { View } from 'react-native';
 import { useState } from 'react';
-import { SearchBox } from '@/components/DiscoveryUI';
+import { router, useLocalSearchParams } from 'expo-router';
+import { DiscoveryRow, SearchBox, Segments, skillVisuals } from '@/components/DiscoveryUI';
 import { LearningScreen, Panel, Copy, Section, Choice, Pending, useFocusedData } from '@/components/Learning';
 import { CourseCard } from '@/components/CourseCard';
 import { Button } from '@/components/UI';
 import type { Course } from '@/src/types';
+import { skillName, type Page, type StudyLesson } from '@/src/learning';
+
+const scopes = [
+  { id: 'courses', label: 'Khóa học' },
+  { id: 'lessons', label: 'Bài luyện' },
+] as const;
+
 export default function SearchCourses() {
-  const [text, setText] = useState(''),
-    [query, setQuery] = useState(''),
+  const params = useLocalSearchParams<{ q?: string; category?: string; label?: string; scope?: string }>();
+  return <SearchResults key={JSON.stringify(params)} {...params} />;
+}
+
+function SearchResults({ q = '', category, label, scope }: { q?: string; category?: string; label?: string; scope?: string }) {
+  const [text, setText] = useState(q),
+    [query, setQuery] = useState(q),
+    [active, setActive] = useState<'courses' | 'lessons'>(scope === 'lessons' ? 'lessons' : 'courses'),
     [page, setPage] = useState(1);
-  const result = useFocusedData<{ items: Course[]; hasMore: boolean }>(
-    '/courses?page=' + page + '&q=' + encodeURIComponent(query),
+  const criteria = new URLSearchParams({ page: String(page), q: query });
+  const courses = useFocusedData<Page<Course>>(
+    active === 'courses'
+      ? '/courses?' + criteria + (category ? '&category=' + encodeURIComponent(category) : '')
+      : null,
   );
-  const [recent, setRecent] = useState<string[]>([]);
+  const lessons = useFocusedData<Page<StudyLesson>>(active === 'lessons' ? '/study/lessons?view=explore&' + criteria : null);
+  const result = active === 'courses' ? courses : lessons;
+  const [recent, setRecent] = useState<string[]>(q ? [q] : []);
   function search(value: string) {
     const term = value.trim();
     setQuery(term);
@@ -20,10 +39,18 @@ export default function SearchCourses() {
     if (term) setRecent((items) => [term, ...items.filter((x) => x !== term)].slice(0, 8));
   }
   return (
-    <LearningScreen title="All Category" back>
+    <LearningScreen title={active === 'courses' && label ? label : 'Tìm nội dung'} back>
+      <Segments
+        items={scopes}
+        selected={active}
+        onChange={(next) => {
+          setActive(next);
+          search(text);
+        }}
+      />
       <SearchBox
-        label="Search courses"
-        placeholder="Search for…"
+        label="Tìm bài luyện hoặc khóa học"
+        placeholder={active === 'courses' ? 'Tìm khóa học…' : 'Tìm bài luyện…'}
         value={text}
         onChange={setText}
         onSubmit={() => search(text)}
@@ -32,11 +59,10 @@ export default function SearchCourses() {
           search('');
         }}
       />
-      {!query && (
-        <Section title="Recent searches">
-          {recent.length ? (
-            recent.map((term) => (
-              <View key={term} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {!query && recent.length > 0 && (
+        <Section title="Tìm kiếm gần đây">
+          {recent.map((term) => (
+              <View key={term} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 <Choice
                   label={term}
                   onPress={() => {
@@ -45,29 +71,36 @@ export default function SearchCourses() {
                   }}
                 />
                 <Choice
-                  label={'Remove ' + term}
+                  label={'Xóa ' + term}
                   onPress={() => setRecent((items) => items.filter((x) => x !== term))}
                 >
                   ×
                 </Choice>
               </View>
-            ))
-          ) : (
-            <Copy>Your searches will appear here.</Copy>
-          )}
+          ))}
         </Section>
       )}
       <Pending {...result} />
-      {result.data?.items.map((course) => (
+      {active === 'courses' && courses.data?.items.map((course) => (
         <CourseCard key={course.id} course={course} width="100%" />
+      ))}
+      {active === 'lessons' && lessons.data?.items.map((lesson) => (
+        <DiscoveryRow
+          key={lesson.id}
+          {...skillVisuals[lesson.contentType]}
+          caption={skillName[lesson.contentType]}
+          title={lesson.title}
+          detail={lesson.preview}
+          onPress={() => router.push('/study/content/' + lesson.contentType.toLowerCase() + '/' + lesson.id)}
+        />
       ))}
       {result.data?.items.length === 0 && (
         <Panel>
-          <Copy>No matching courses.</Copy>
+          <Copy>{active === 'courses' ? 'Không tìm thấy khóa học phù hợp.' : 'Không tìm thấy bài luyện phù hợp.'}</Copy>
         </Panel>
       )}
-      {page > 1 && <Button secondary label="Previous" onPress={() => setPage(page - 1)} />}
-      {result.data?.hasMore && <Button secondary label="Next" onPress={() => setPage(page + 1)} />}
+      {page > 1 && <Button secondary label="Trang trước" onPress={() => setPage(page - 1)} />}
+      {result.data?.hasMore && <Button secondary label="Trang sau" onPress={() => setPage(page + 1)} />}
     </LearningScreen>
   );
 }

@@ -6,6 +6,10 @@
     "ios": { "supportsTablet": true, "bundleIdentifier": "com.astralingo.app" },
     "android": { "package": "com.astralingo.app", "edgeToEdgeEnabled": true },
     "web": { "bundler": "metro", "output": "single", "name": "AstraLingo" },
-    "plugins": ["expo-router", "expo-secure-store", "expo-font", ["expo-audio", { "microphonePermission": "AstraLingo cần microphone để ghi âm bài luyện nói." }], ["expo-image-picker", { "photosPermission": "AstraLingo dùng ảnh bạn chọn để tra từ vựng.", "cameraPermission": "AstraLingo dùng camera để tra từ vựng qua ảnh.", "microphonePermission": false }]]
+    "plugins": [
+      "expo-router", "expo-secure-store", "expo-font",
+      ["expo-image-picker", { "photosPermission": "AstraLingo dùng ảnh bạn chọn để tra từ vựng.", "cameraPermission": "AstraLingo dùng camera để tra từ vựng qua ảnh." }],
+      ["expo-audio", { "microphonePermission": "AstraLingo cần quyền microphone để ghi âm bài luyện nói.", "recordAudioAndroid": true }]
+    ]
   }
 }

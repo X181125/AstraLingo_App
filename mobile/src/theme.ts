@@ -13,7 +13,19 @@ export const colors = {
   green: '#548A71',
   error: '#BC4359',
 };
-export const heading = 'Fredoka_600SemiBold';
+export const fonts = {
+  regular: 'Fredoka_400Regular',
+  medium: 'Fredoka_500Medium',
+  semibold: 'Fredoka_600SemiBold',
+  bold: 'Fredoka_700Bold',
+} as const;
+export const vietnameseFonts = {
+  regular: 'Nunito_400Regular',
+  medium: 'Nunito_500Medium',
+  semibold: 'Nunito_600SemiBold',
+  bold: 'Nunito_700Bold',
+} as const;
+export const heading = fonts.semibold;
 
 const dark = {
   ...colors,

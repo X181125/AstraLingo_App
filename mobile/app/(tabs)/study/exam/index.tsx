@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusedData } from '@/components/Learning';
+import { Copy, useFocusedData } from '@/components/Learning';
 import { SearchBox, Segments } from '@/components/DiscoveryUI';
 import ExamHeader from '@/components/ExamHeader';
 import { Text } from '@/components/typography';
 import { createExamApi, type ExamSummary, type HistoryItem } from '@/src/exams';
+import { colors, useAppColors } from '@/src/theme';
 
 const examApi = createExamApi(null);
 
 export default function ExamCatalog() {
+  const c = useAppColors();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  const { width, fontScale } = useWindowDimensions();
+  const grid = width >= 520 && fontScale <= 1.3;
   const { mini } = useLocalSearchParams<{ mini?: string }>();
   const isQuiz = mini === '1';
   const [items, setItems] = useState<ExamSummary[]>([]);
@@ -121,14 +126,14 @@ export default function ExamCatalog() {
           </>
         )}
         {error ? (
-          <Text accessibilityRole="button" onPress={() => setRetry((n) => n + 1)}>
+          <Text accessibilityRole="button" style={styles.link} onPress={() => setRetry((n) => n + 1)}>
             Could not load questions. Try again.
           </Text>
         ) : (
-          !items.length && <Text>Loading questions...</Text>
+          !items.length && <Copy>Loading questions…</Copy>
         )}
-        {!!items.length && !visible.length && <Text>No matching exams.</Text>}
-        <View style={isQuiz ? styles.list : styles.grid}>
+        {!!items.length && !visible.length && <Copy>No matching exams.</Copy>}
+        <View style={!isQuiz && grid ? styles.grid : styles.list}>
           {visible.map((item) => (
             <Pressable
               key={item.id}
@@ -139,10 +144,10 @@ export default function ExamCatalog() {
                   params: { id: item.id, ...(!item.paper && { mini: '1' }) },
                 })
               }
-              style={[styles.card, !isQuiz && styles.examCard]}
+              style={[styles.card, !isQuiz && grid && styles.examCard]}
             >
               <View style={styles.icon}>
-                <Feather name={item.paper ? 'file-text' : 'edit-3'} size={22} color="#1252B6" />
+                <Feather name={item.paper ? 'file-text' : 'edit-3'} size={22} color={c.purpleDark} />
               </View>
               <View style={{ flex: 1, gap: 6 }}>
                 <Text style={styles.name}>{item.title}</Text>
@@ -151,7 +156,7 @@ export default function ExamCatalog() {
                   {item.paper ? 'College Board' : item.tags[0]}
                 </Text>
               </View>
-              <Text style={styles.link}>{isQuiz ? 'Start quiz' : 'Open paper'} ›</Text>
+              <Text style={styles.link}>{item.paper ? 'Open paper' : 'Start quiz'} ›</Text>
             </Pressable>
           ))}
         </View>
@@ -159,34 +164,34 @@ export default function ExamCatalog() {
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F5F9FF' },
+const makeStyles = (c: typeof colors) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: c.paper },
   page: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 20, gap: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   list: { gap: 12 },
   examCard: { width: '48%' },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  link: { fontWeight: '600', color: '#0961F5' },
-  hero: { backgroundColor: '#1249B0', borderRadius: 20, padding: 20, gap: 8 },
+  link: { fontWeight: '600', color: c.purpleDark },
+  hero: { backgroundColor: '#183664', borderRadius: 20, padding: 20, gap: 8 },
   title: { fontSize: 24, fontWeight: '700', color: 'white' },
   subtitle: { fontSize: 15, color: '#E6F0FF' },
   card: {
-    backgroundColor: 'white',
+    backgroundColor: c.white,
     padding: 16,
     gap: 12,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DFE9F7',
+    borderColor: c.border,
     alignItems: 'flex-start',
   },
   icon: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: '#E8F1FF',
+    backgroundColor: c.lavender,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { fontSize: 17, fontWeight: '600', color: '#202244' },
-  meta: { color: '#53637C' },
+  name: { fontSize: 17, fontWeight: '600', color: c.ink },
+  meta: { color: c.muted },
 });

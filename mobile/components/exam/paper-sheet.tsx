@@ -2,13 +2,16 @@ import Booklet from "./booklet";
 import { Feather } from "@expo/vector-icons";
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "@/components/typography";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ExternalLink } from "@/components/external-link";
 import type { Attempt } from "@/src/exams";
+import { colors, heading, useAppColors } from "@/src/theme";
 
 type Props = { attempt: Attempt; disabled: boolean; onAnswer: (index: number, choice: number) => void };
 
 export default function PaperSheet({ attempt, disabled, onAnswer }: Props) {
+  const c = useAppColors();
+  const s = useMemo(() => makeStyles(c), [c]);
   const [module, setModule] = useState(0);
   const paper = attempt.paper!;
   const wide = useWindowDimensions().width >= 1000 && Platform.OS === "web";
@@ -31,7 +34,7 @@ export default function PaperSheet({ attempt, disabled, onAnswer }: Props) {
     {finished && <ExternalLink href={paper.solutions as `https://${string}`} style={s.link}>
       Read College Board’s answer explanations ↗
     </ExternalLink>}
-    <View style={s.divider}><Feather name={finished ? "check-circle" : "edit-3"} size={16} color="#1252B6"/>
+    <View style={s.divider}><Feather name={finished ? "check-circle" : "edit-3"} size={16} color={c.purpleDark}/>
       <Text style={s.count}>{progress} / {questions.length} {finished ? "correct" : "answered"}</Text></View>
     <View style={wide ? {flexDirection:"row",gap:16,alignItems:"flex-start"} : undefined}>
     {wide && <Booklet url={`${paper.url}#page=${paper.modulePages[module]}`} title={`${attempt.title}, module ${module + 1}`}/>}
@@ -56,16 +59,16 @@ export default function PaperSheet({ attempt, disabled, onAnswer }: Props) {
   </View>;
 }
 
-const s = StyleSheet.create({
-  card:{backgroundColor:"white",borderWidth:1,borderColor:"#DFE9F7",borderRadius:18,padding:16,gap:12},
-  title:{fontSize:20,fontWeight:"600",color:"#202244"},switch:{flexDirection:"row",backgroundColor:"#EBF2FF",borderRadius:14,padding:4},
-  tab:{flex:1,alignItems:"center",paddingVertical:10,borderRadius:11},activeTab:{backgroundColor:"#0961F5"},tabText:{fontWeight:"600",color:"#264582"},
-  link:{fontFamily:"Fredoka_600SemiBold",fontSize:15,color:"#1252B6",paddingVertical:4},
-  divider:{flexDirection:"row",gap:8,alignItems:"center"},count:{color:"#53637C"},
-  row:{flexDirection:"row",gap:6,alignItems:"center",borderTopWidth:1,borderColor:"#EAF0F9",paddingTop:8},
-  number:{width:30,fontSize:16,fontWeight:"600",color:"#202244"},bubble:{flex:1,minHeight:44,maxWidth:96,borderRadius:14,
-    borderWidth:1,borderColor:"#C6D7EF",alignItems:"center",justifyContent:"center"},
-  letter:{fontWeight:"600",fontSize:16,color:"#294164"},selected:{backgroundColor:"#0961F5",borderColor:"#0961F5"},
+const makeStyles = (c: typeof colors) => StyleSheet.create({
+  card:{backgroundColor:c.white,borderWidth:1,borderColor:c.border,borderRadius:18,padding:16,gap:12},
+  title:{fontSize:20,fontWeight:"600",color:c.ink},switch:{flexDirection:"row",backgroundColor:c.lavender,borderRadius:14,padding:4},
+  tab:{flex:1,alignItems:"center",paddingVertical:10,borderRadius:11},activeTab:{backgroundColor:"#0961F5"},tabText:{fontWeight:"600",color:c.ink},
+  link:{fontFamily:heading,fontSize:15,color:c.purpleDark,paddingVertical:4},
+  divider:{flexDirection:"row",gap:8,alignItems:"center"},count:{color:c.muted},
+  row:{flexDirection:"row",gap:6,alignItems:"center",borderTopWidth:1,borderColor:c.border,paddingTop:8},
+  number:{width:30,fontSize:16,fontWeight:"600",color:c.ink},bubble:{flex:1,minHeight:44,maxWidth:96,borderRadius:14,
+    borderWidth:1,borderColor:c.border,alignItems:"center",justifyContent:"center"},
+  letter:{fontWeight:"600",fontSize:16,color:c.ink},selected:{backgroundColor:"#0961F5",borderColor:"#0961F5"},
   correct:{backgroundColor:"#167047",borderColor:"#167047"},wrong:{backgroundColor:"#AB3447",borderColor:"#AB3447"},
   next:{alignSelf:"center",padding:8},
 });

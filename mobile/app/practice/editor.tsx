@@ -67,7 +67,7 @@ export default function Editor() {
 function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; courses: Course[] }) {
   const { token } = useAuth();
   const action = useAction();
-  const ai = useFocusedData<{ gemini: boolean }>('/learn/ai/capabilities');
+  const ai = useFocusedData<{ available: boolean }>('/learn/ai/capabilities');
   const [courseId, setCourse] = useState(initial?.courseId ?? courses[0]?.id ?? '');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [type, setType] = useState<Skill>(initial?.contentType ?? 'READING');
@@ -234,7 +234,7 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
                 disabled={questions.length >= 20}
                 onPress={() => setQuestions((items) => [...items, blankQuestion()])}
               />
-              {ai.data?.gemini && (
+              {ai.data?.available && (
                 <Button
                   label="Sinh câu hỏi từ nội dung bằng AI"
                   secondary

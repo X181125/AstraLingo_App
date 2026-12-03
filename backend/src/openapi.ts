@@ -223,8 +223,12 @@ document('post', '/listening-attempts/{publicId}/weakness-analysis', {
   response: object({ attemptId: positiveId, text: string }),
 });
 document('get', '/learn/ai/capabilities', {
-  summary: 'Trạng thái cấu hình Gemini',
-  response: object({ gemini: { type: 'boolean' } }),
+  summary: 'Trạng thái cấu hình dịch vụ AI',
+  response: object({
+    available: { type: 'boolean' },
+    provider: { type: ['string', 'null'], enum: ['openai', 'gemini', null] },
+    gemini: { type: 'boolean', deprecated: true, description: 'Cờ tương thích với các phiên bản ứng dụng cũ.' },
+  }),
 });
 document('post', '/writing-prompts/{publicId}/ai/{preparationTask}', {
   summary: 'Hỗ trợ chuẩn bị bài viết',
@@ -254,6 +258,22 @@ document('post', '/study/attempts/{id}/feedback', {
   ai: true,
   statuses: [200, 409],
 });
+document('get', '/admin/speaking', { summary: 'Hàng chấm Speaking của giáo viên', statuses: [200, 403] });
+document('get', '/admin/speaking/{id}', { summary: 'Bài nói và đánh giá dành cho giáo viên', statuses: [200, 403, 404] });
+document('put', '/admin/speaking/{id}/review', {
+  summary: 'Lưu nháp hoặc gửi điểm Speaking cho học viên',
+  statuses: [200, 403, 404, 409],
+  body: requestBody(object({
+    score: { ...integer, minimum: 0, maximum: 100 },
+    comment: string,
+    criteria: array(object({ name: string, score: integer, comment: string })),
+    suggestedText: string,
+    revision: integer,
+    publish: { type: 'boolean' },
+  }, ['score', 'comment', 'revision'])),
+});
+document('get', '/speaking/results', { summary: 'Kết quả Speaking đã gửi cho học viên', parameters: [page] });
+document('get', '/speaking/results/{id}', { summary: 'Phiếu chấm và mã bản ghi của học viên', statuses: [200, 404] });
 document('get', '/learn/dictionary', {
   summary: 'Tra từ tiếng Anh. Khi có page, trả về danh sách phân trang.',
   parameters: [query, page],

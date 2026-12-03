@@ -1,3 +1,5 @@
+import type { WritingReview } from './writing-reviews';
+
 export const skills = ['READING', 'LISTENING', 'SPEAKING', 'WRITING'] as const;
 export type Skill = (typeof skills)[number];
 export const skillName: Record<Skill, string> = {
@@ -62,6 +64,8 @@ export type Attempt = {
     answers?: number[];
   };
   feedback?: Feedback | AnswerResult | null;
+  writingReview?: WritingReview | null;
+  speakingReview?: WritingReview | null;
   score?: number | null;
   updatedAt: string;
 };

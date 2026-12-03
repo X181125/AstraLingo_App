@@ -6,6 +6,7 @@ import { useAuth } from '../../src/auth';
 import { Button, Notice } from '../../components/UI';
 import { useLearningColors } from '../../components/Learning';
 import type { IconName } from '../../components/DiscoveryUI';
+import { heading } from '../../src/theme';
 
 const tabs = [
   { name: 'home', title: 'Home', selected: 'home', icon: 'home-outline' },
@@ -39,7 +40,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: c.muted,
         tabBarLabelPosition: 'below-icon',
         tabBarStyle: { borderTopColor: c.border, backgroundColor: c.white, minHeight: 55 },
-        tabBarLabelStyle: { fontSize: 11, fontFamily: 'Fredoka_600SemiBold', marginTop: 3 },
+        tabBarLabelStyle: { fontSize: 11, fontFamily: heading, marginTop: 3 },
         sceneStyle: { backgroundColor: c.paper },
       }}
     >

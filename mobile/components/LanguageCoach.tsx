@@ -30,7 +30,7 @@ const listening = [
   ['post-listening/generate', 'Sau khi nghe'],
 ] as const;
 export function LanguageCoach({ kind, id }: { kind: 'listening' | 'writing'; id: number }) {
-  const availability = useFocusedData<{ gemini: boolean }>('/learn/ai/capabilities');
+  const availability = useFocusedData<{ available: boolean }>('/learn/ai/capabilities');
   const options = kind === 'writing' ? writing : listening;
   const { token } = useAuth();
   const [selected, setSelected] = useState<string>(options[0][0]);
@@ -39,8 +39,8 @@ export function LanguageCoach({ kind, id }: { kind: 'listening' | 'writing'; id:
   return (
     <Section title={kind === 'writing' ? 'Trợ lý viết' : 'Trợ lý nghe'}>
       <Pending {...availability} />
-      {availability.data && !availability.data.gemini && (
-        <Copy>Máy chủ chưa cấu hình Gemini. Bạn vẫn có thể làm bài và lưu bản nháp.</Copy>
+      {availability.data && !availability.data.available && (
+        <Copy>Máy chủ chưa cấu hình dịch vụ AI. Bạn vẫn có thể làm bài và lưu bản nháp.</Copy>
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {options.map(([key, label]) => (
@@ -51,7 +51,7 @@ export function LanguageCoach({ kind, id }: { kind: 'listening' | 'writing'; id:
       <Button
         label="Nhận hướng dẫn"
         loading={action.busy}
-        disabled={!availability.data?.gemini}
+        disabled={!availability.data?.available}
         icon="sparkles-outline"
         onPress={() =>
           void action.run(async () => {

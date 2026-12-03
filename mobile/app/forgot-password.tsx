@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/typography';
 import { router } from 'expo-router';
@@ -15,8 +15,21 @@ export default function ForgotPassword() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [message, setMessage] = useState('');
+  const [resendAt, setResendAt] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    if (!resendAt) return;
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) setResendAt(0);
+    };
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [resendAt]);
   async function send() {
-    if (busy) return;
+    if (busy || (sent && Date.now() < resendAt)) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError('Bạn nhập email hợp lệ nhé.');
       return;
@@ -30,6 +43,8 @@ export default function ForgotPassword() {
       });
       setSent(true);
       setMessage(result.message);
+      setRemaining(60);
+      setResendAt(Date.now() + 60_000);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -129,8 +144,16 @@ export default function ForgotPassword() {
         />
         {sent && (
           <View style={{ gap: 14, alignItems: 'center' }}>
-            <Pressable disabled={busy} accessibilityRole="button" onPress={send}>
-              <Text style={s.link}>Gửi lại mã (sau ít nhất 60 giây)</Text>
+            <Pressable
+              disabled={busy || remaining > 0}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy || remaining > 0 }}
+              onPress={send}
+              style={{ minHeight: 44, justifyContent: 'center' }}
+            >
+              <Text style={[s.link, remaining > 0 && { color: c.muted }]}>
+                {remaining > 0 ? `Gửi lại mã sau ${remaining} giây` : 'Gửi lại mã'}
+              </Text>
             </Pressable>
             <Pressable
               disabled={busy}
@@ -142,6 +165,8 @@ export default function ForgotPassword() {
                 setMessage('');
                 setError('');
                 setCode('');
+                setRemaining(0);
+                setResendAt(0);
               }}
             >
               <Text style={{ color: c.muted, fontSize: 12 }}>Dùng email khác</Text>

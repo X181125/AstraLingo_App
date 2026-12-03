@@ -48,7 +48,7 @@ async function verifyLogout() {
     await page.waitForURL('**/login');
     assert.ok(!(await page.evaluate((key) => sessionStorage.getItem(key), sessionKey)));
     await page.reload();
-    await page.getByText('Welcome back', { exact: true }).waitFor();
+    await button(page, 'Đăng nhập').waitFor();
     console.log('PASS: logout with a failed storage deletion cannot restore the token');
   } finally {
     await context.close();
@@ -187,6 +187,15 @@ async function verifyNavigation() {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await button(page, 'Choose an exam').click();
     await page.getByRole('heading', { name: 'All Tests', exact: true }).waitFor();
+    await page.goto(new URL('/home/category', base).href);
+    await button(page, 'Đọc hiểu').click();
+    await button(page, 'Xem khóa học Đọc những điều thú vị').waitFor();
+    assert.equal(await button(page, 'Xem khóa học Viết nên câu chuyện').count(), 0);
+    await page.goto(new URL('/home', base).href);
+    await button(page, 'Tìm bài luyện tiếng Anh').click();
+    await page.getByLabel('Tìm bài luyện hoặc khóa học').fill('Hello, world!');
+    await page.getByLabel('Tìm bài luyện hoặc khóa học').press('Enter');
+    await button(page, 'Hello, world!').waitFor();
     await page.goto(new URL('/study', base).href);
     await button(page, 'Reading Practice').click();
     await page.getByRole('button', { name: 'Hello, world!', exact: true }).click();
@@ -197,6 +206,16 @@ async function verifyNavigation() {
     await page.getByText('morning · buổi sáng', { exact: true }).waitFor();
     await page.reload();
     await page.getByText('morning · buổi sáng', { exact: true }).waitFor();
+    const readingLesson = '/study/content/reading/english-first-steps-1';
+    await page.goto(new URL(readingLesson, base).href);
+    await button(page, 'Annotations').click();
+    await page.getByLabel('Đoạn trích nguyên văn').fill('I live in Da Nang.');
+    await button(page, 'Lưu đánh dấu').click();
+    await page.getByText('Đã lưu đánh dấu.', { exact: true }).waitFor();
+    await page.goto(new URL(readingLesson, base).href);
+    const highlighted = page.getByText('I live in Da Nang.', { exact: true });
+    await highlighted.waitFor();
+    assert.equal(await highlighted.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(249, 222, 139)');
     await page.goto(new URL('/dictionary', base).href);
     await button(page, 'Browse all words').click();
     await page.getByRole('heading', { name: 'English Explorer' }).waitFor();
@@ -230,7 +249,7 @@ async function verifyWritingAndListeningTools() {
 
     await page.route('**/api/learn/ai/capabilities', (route) => {
       if (route.request().resourceType() === 'fetch')
-        return route.fulfill({ json: { success: true, data: { gemini: true } } });
+        return route.fulfill({ json: { success: true, data: { available: true, provider: 'openai' } } });
       return route.continue();
     });
     await page.route('**/api/writing-prompts/*/ai/**', async (route) => {
@@ -335,7 +354,7 @@ async function verifyWritingAndListeningTools() {
     await page.getByRole('heading', { name: '100/100 · 1/1 câu đúng' }).waitFor();
     await button(page, 'Tạo Flashcard từ bài viết').click();
     await page.getByText('books · sách', { exact: true }).waitFor();
-    console.log('PASS: related Listening navigation and Writing prep/draft tools with simulated Gemini');
+    console.log('PASS: related Listening navigation and Writing prep/draft tools with simulated OpenAI');
   } finally {
     await context.close();
   }
