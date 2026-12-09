@@ -1,6 +1,7 @@
+import { lessonAtLevel } from './course-discovery.js';
 import { trackAi } from './ai-audit.js';
 import { Router, type RequestHandler } from 'express';
-import { ContentStatus, ContentType, Prisma, type PrismaClient } from '@prisma/client';
+import { ContentStatus, ContentType, Prisma, type PrismaClient, type StudyAttempt } from '@prisma/client';
 import { z } from 'zod';
 import { ApiError, ok } from './http.js';
 import { generate, privateBucket, question } from './learning-services.js';
@@ -28,6 +29,9 @@ const productiveInput = z.object({
   audioId: id.optional(),
   submit: z.boolean(),
 });
+export const teacherReviewResult = {
+  score: true, comment: true, criteria: true, suggestedText: true, publishedAt: true,
+} as const;
 const audioMime = z.enum(['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg']);
 const audioBody = z.object({ mimeType: audioMime, data: z.base64().min(8).max(5_592_408) });
 const maxAudioBytes = 4 * 1024 * 1024;
@@ -117,6 +121,21 @@ export async function readAudio(db: StudyDb, config: Config, audioId: string) {
   return { mimeType: item.mimeType, data: Buffer.from(await data.arrayBuffer()).toString('base64') };
 }
 
+export async function generateProductiveFeedback(
+  db: PrismaClient,
+  config: Config,
+  attempt: StudyAttempt & { lesson: { title: string; practice: Prisma.JsonValue | null } },
+  actorId: string,
+  feature: string,
+) {
+  const response = productiveInput.pick({ text: true, audioId: true }).extend({ assignment: z.string().optional() }).parse(attempt.response);
+  const assignment = response.assignment ?? `${attempt.lesson.title}\n${readPractice(attempt.lesson.practice).body}`;
+  const prompt = `Assignment: ${assignment}\nStudent response: ${response.text}`;
+  const media = response.audioId ? await readAudio(db, config, response.audioId) : undefined;
+  const task = attempt.mode === 'SPEAKING' ? 'speaking-feedback' : 'writing-feedback';
+  return generate(trackAi(config, db, actorId, feature), task, prompt, media);
+}
+
 export function validAudio(bytes: Buffer, type: string) {
   if (bytes.length > maxAudioBytes || bytes.length < 12) return false;
   if (type.includes('m4a') || type === 'audio/mp4') return bytes.subarray(4, 8).toString('ascii') === 'ftyp';
@@ -153,6 +172,7 @@ export function studyRouter(db: PrismaClient, config: Config, auth: RequestHandl
     const input = z.object({
       view: z.enum(['explore', 'mine']).default('explore'),
       skill: skill.optional(),
+      forLevel: z.literal('me').optional(),
       q: z.string().trim().max(100).optional(),
       courseId: id.optional(),
       page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -166,6 +186,7 @@ export function studyRouter(db: PrismaClient, config: Config, auth: RequestHandl
     const items = await db.contentItem.findMany({
       where: {
         ...scope, course: { language: 'en' },
+        ...(input.forLevel && input.view === 'explore' ? { AND: [lessonAtLevel(res.locals.user.level)] } : {}),
         ...(input.skill ? { contentType: input.skill } : {}),
         ...(input.courseId ? { courseId: input.courseId } : {}),
         ...(input.q ? { title: { contains: input.q, mode: 'insensitive' } } : {}),
@@ -309,7 +330,17 @@ export function studyRouter(db: PrismaClient, config: Config, auth: RequestHandl
   router.get('/lessons/:id/attempts', async (req, res) => {
     const userId = res.locals.user.id as string;
     const lesson = await findLesson(db, id.parse(req.params.id), userId);
-    ok(res, await db.studyAttempt.findMany({ where: { userId, lessonId: lesson.id }, orderBy: { updatedAt: 'desc' }, take: 30 }));
+    const attempts = await db.studyAttempt.findMany({
+      where: { userId, lessonId: lesson.id },
+      orderBy: { updatedAt: 'desc' },
+      take: 30,
+      include: { teacherReview: { select: teacherReviewResult } },
+    });
+    ok(res, attempts.map(({ teacherReview, ...attempt }) => ({
+      ...attempt,
+      ...(attempt.mode === 'WRITING' && { writingReview: teacherReview?.publishedAt ? teacherReview : null }),
+      ...(attempt.mode === 'SPEAKING' && { speakingReview: teacherReview?.publishedAt ? teacherReview : null }),
+    })));
   });
 
   router.post('/lessons/:id/assessment', async (req, res) => {
@@ -366,11 +397,7 @@ export function studyRouter(db: PrismaClient, config: Config, auth: RequestHandl
     const attempt = await db.studyAttempt.findFirst({ where: { id: attemptId, userId, state: 'SUBMITTED', mode: { in: ['WRITING', 'SPEAKING'] } },
       include: { lesson: { select: { title: true, practice: true } } } });
     if (!attempt) throw new ApiError(409, 'Bài nộp chưa sẵn sàng để chấm.');
-    const response = productiveInput.pick({ text: true, audioId: true }).extend({ assignment: z.string().optional() }).parse(attempt.response);
-    const assignment = response.assignment ?? `${attempt.lesson.title}\n${readPractice(attempt.lesson.practice).body}`;
-    const prompt = `Assignment: ${assignment}\nStudent response: ${response.text}`;
-    const media = response.audioId ? await readAudio(db, config, response.audioId) : undefined;
-    const result = await generate(trackAi(config, db, userId, attempt.mode.toLowerCase() + '.feedback'), attempt.mode === 'SPEAKING' ? 'speaking-feedback' : 'writing-feedback', prompt, media);
+    const result = await generateProductiveFeedback(db, config, attempt, userId, attempt.mode.toLowerCase() + '.feedback');
     const changed = await db.studyAttempt.updateMany({ where: { id: attemptId, userId, state: 'SUBMITTED' },
       data: { feedback: result, score: result.score, state: 'COMPLETED', completedAt: new Date() } });
     if (!changed.count) throw new ApiError(409, 'Bài đã được chấm. Tải lại lịch sử để xem kết quả.');

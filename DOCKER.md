@@ -37,7 +37,7 @@ Gửi mail thật: cấu hình SMTP trong root `.env`, rồi `docker compose up 
 - PostgreSQL dùng named volume `postgres_data`. Restart, rebuild image, hoặc `docker compose down` rồi `up` giữ volume.
 - Không chạy `docker compose down -v` hoặc xóa volume nếu cần giữ dữ liệu: `-v` sẽ xóa database.
 - Database Docker là database riêng, **không tự nhập tài khoản từ Prisma Dev/PGlite cũ**. Dữ liệu local cũ vẫn được giữ nguyên.
-- Seed chạy idempotent cho học liệu mẫu. Nó không xóa tài khoản/lộ trình, nhưng cập nhật lại nội dung 5 khóa học mẫu về dữ liệu seed. Dữ liệu người học không bị reset.
+- Seed cập nhật các khóa học mẫu, chặng và bài luyện theo mã cố định. Tài khoản, bài đã nộp và nhận xét của giáo viên được giữ qua mỗi lần chạy.
 - Password PostgreSQL trong `.env` cần giữ ổn định. Đổi biến này không đổi password của database đã khởi tạo trong volume.
 
 ```powershell

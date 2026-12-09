@@ -1,0 +1,137 @@
+// Each unit is one situation explored through four tasks. IDs are permanent because attempts refer to them.
+import { cefrLevels } from '../src/learner-level.js';
+export const journeyLevels = cefrLevels;
+export type JourneyLevel = typeof journeyLevels[number];
+type Check = [prompt: string, options: [string, string, string], answer: number, explanation: string];
+const task = (title: string, body: string, ...checks: Check[]) => ({
+  title, body, questions: checks.map(([prompt, options, answer, explanation]) => ({ prompt, options, answer, explanation })),
+});
+type Task = ReturnType<typeof task>;
+type Unit = {
+  id: string; level: JourneyLevel; title: string; description: string;
+  reading: Task; listening: Task; speaking: Task; writing: Task;
+};
+
+export const units: Unit[] = [
+  {
+    id: 'path-a1-library', level: 'A1', title: 'Một buổi ở thư viện', description: 'Đọc giờ mở cửa, nghe chỉ dẫn và hỏi mượn sách bằng những câu ngắn.',
+    reading: task('The library door', 'City Library is open from nine to five on weekdays. On Saturday we close at one. Bring your card to borrow books. New cards are free at the front desk.',
+      ['What time does the library close on Saturday?', ['At nine', 'At one', 'At five'], 1, 'Saturday has a different closing time: one o’clock.'],
+      ['What do you need to take a book home?', ['Money', 'A bag', 'A library card'], 2, 'The notice asks readers to bring their card to borrow books.']),
+    listening: task('A message from the librarian', 'Hello, Sam. Your blue book is here. Come to the small desk near the window. Bring your library card. I am here until four today.',
+      ['Where should Sam go?', ['To the window desk', 'To the front door', 'To the blue room'], 0, 'The small desk is near the window.'],
+      ['When does the librarian leave?', ['At two', 'At four', 'At five'], 1, 'The librarian says, “I am here until four.”']),
+    speaking: task('Ask for a book', 'You are at the library. Greet the librarian, say your name, ask for a book about a hobby and thank the librarian. Use three or four short sentences.'),
+    writing: task('A message to Sam', 'Write Sam a short message (20–35 words). Say which book you have, where you are and when Sam can meet you.'),
+  },
+  {
+    id: 'path-a2-market', level: 'A2', title: 'Hẹn nhau ở chợ', description: 'Tìm thông tin trong lời nhắn và thống nhất một kế hoạch cuối tuần.',
+    reading: task('Mai’s shopping note', 'Hi Ana, the fruit stall is near the bridge this week because the usual hall is closed. I will get oranges. Could you buy a small loaf of bread? Let us meet at the bus stop after shopping, around half past ten. Mai',
+      ['Why is the fruit stall near the bridge?', ['The usual hall is closed', 'The bread is cheaper there', 'Mai missed her bus'], 0, 'Mai explains the usual hall is closed this week.'],
+      ['What does Mai want Ana to do?', ['Buy oranges', 'Wait in the hall', 'Buy bread'], 2, 'Mai will buy oranges and asks Ana for a small loaf.']),
+    listening: task('A change of plan', 'Hi Ana, it is Mai. The bus is late, so I will not reach the market until eleven. Please get the bread first. I will meet you by the flower stall. We can walk home together.',
+      ['What caused the delay?', ['The rain', 'A late bus', 'A long queue'], 1, 'Mai says the bus is late.'],
+      ['Where is the new meeting point?', ['By the flower stall', 'By the bridge', 'At the bakery'], 0, 'Mai asks to meet by the flower stall.']),
+    speaking: task('At the fruit stall', 'Ask the seller for two different fruits and their prices. Say which one you will buy and give one simple reason.'),
+    writing: task('Change the meeting time', 'Write 40–60 words to your friend. Explain why you are late, suggest a new time and place, and ask your friend to reply.'),
+  },
+  {
+    id: 'path-a2-trip', level: 'A2', title: 'Một chuyến đi ngắn', description: 'Đọc lịch trình, nghe thông báo và sắp xếp chuyến đi với bạn.',
+    reading: task('Tickets to the lake', 'The morning boat leaves at ten. Children under twelve travel free with an adult. You can buy a ticket at the station, but the ticket office closes fifteen minutes before the boat leaves. There is a café on the boat.',
+      ['When does the ticket office close?', ['At ten', 'At quarter to ten', 'At quarter past ten'], 1, 'Fifteen minutes before ten is nine forty-five.'],
+      ['Who can travel free?', ['All adults', 'Everyone before ten', 'A ten-year-old with a parent'], 2, 'A child under twelve with an adult travels free.']),
+    listening: task('Before the boat leaves', 'Welcome to the lake boat. Today we leave from gate three, next to the café. Please keep your ticket with you. On the way back, the last boat is at six, not seven, because it gets dark early.',
+      ['Which gate should you use?', ['Gate seven', 'Gate six', 'Gate three'], 2, 'The speaker announces gate three.'],
+      ['Why does the last boat leave earlier?', ['It gets dark early', 'The café closes', 'Tickets are sold out'], 0, 'The early darkness changes the return time.']),
+    speaking: task('Choose a ticket', 'Ask the ticket seller what time the boat leaves and how much a return ticket costs. Say who is travelling with you.'),
+    writing: task('Pack for the lake', 'Write a 40–60 word message about your trip. Include the departure time, one thing to bring, and when you expect to get home.'),
+  },
+  {
+    id: 'path-b1-club', level: 'B1', title: 'Tổ chức câu lạc bộ', description: 'Tóm tắt một thay đổi và giải thích giải pháp cho nhóm.',
+    reading: task('A different kind of meeting', 'When only six people came to the film club, Le wanted to cancel it. Instead, members tried showing a short scene and discussing it in pairs. More people spoke because they had time to prepare. Attendance stayed low, but the club voted to keep the new format for another month.',
+      ['What counted as an improvement?', ['More tickets sold', 'More members contributed', 'The meetings became longer'], 1, 'More people spoke although attendance stayed low.'],
+      ['What did the members decide?', ['Continue the trial', 'End the club', 'Stop working in pairs'], 0, 'They voted to try the new format for another month.']),
+    listening: task('A voicemail for the club', 'Hi, it is Mira. Our usual room is being painted, so Thursday’s meeting will be in the garden room upstairs. The screen there is small. Could you email everyone the scene before lunch? That way people can watch it at home if they cannot see it clearly at the meeting.',
+      ['Why send the scene in advance?', ['The meeting is cancelled', 'Members must write an essay', 'The new screen may be hard to see'], 2, 'The screen is small, so watching at home gives members another option.'],
+      ['When does Mira need the email sent?', ['Before lunch', 'After Thursday’s meeting', 'When the painting ends'], 0, 'She asks for the email before lunch.']),
+    speaking: task('Introduce the new meeting', 'Explain the change of room and the new meeting format to a member who was absent. Give a reason for each change and invite one question. Speak for about a minute.'),
+    writing: task('Invite a new member', 'Write a friendly email (80–110 words) describing what happened at a recent club meeting. Explain why a new member might enjoy the next one and include a practical detail.'),
+  },
+  {
+    id: 'path-b1-repair', level: 'B1', title: 'Giải quyết một sự cố', description: 'Theo dõi trình tự sự kiện, báo lỗi và đề nghị cách xử lý.',
+    reading: task('The missing repair', 'Jon booked a bicycle repair online for Tuesday. The shop called that morning to say a part had not arrived. Jon needed the bike for work on Wednesday, so the shop lent him another one free of charge. He still had to pay the original repair price when he returned on Friday.',
+      ['Why was the repair delayed?', ['Jon arrived on Friday', 'A part was missing', 'The shop had lost the bike'], 1, 'The ordered part had not arrived.'],
+      ['What did Jon receive for free?', ['The repair', 'A new bicycle', 'A temporary bicycle'], 2, 'The shop lent him another bike and charged for the original repair.']),
+    listening: task('Collecting the bicycle', 'Hello Jon. Your bicycle is ready at last. Please return the spare bike before five tomorrow. If work finishes too late, call me this evening and I can leave the key with our neighbour. Do not leave the spare outside overnight; we need it for an early customer.',
+      ['What should Jon do if work ends late?', ['Call this evening', 'Keep the bike for a week', 'Wait outside until five'], 0, 'The speaker can arrange a spare key if Jon calls this evening.'],
+      ['Why must the spare be returned?', ['It needs a new wheel', 'Someone needs it early', 'The neighbour bought it'], 1, 'An early customer is waiting to use it.']),
+    speaking: task('Call the repair shop', 'Describe a problem with your bicycle, explain when you need it, and suggest a practical alternative if the repair takes longer.'),
+    writing: task('Explain a delay', 'Write 80–110 words to a colleague explaining why your travel plans changed, what you have arranged and what you will do if the problem continues.'),
+  },
+  {
+    id: 'path-b2-pilot', level: 'B2', title: 'Đánh giá một thử nghiệm', description: 'Phân biệt số liệu và kết luận rồi trình bày khuyến nghị có điều kiện.',
+    reading: task('Did the later opening help?', 'During its night-opening trial, the museum recorded twice as many evening visitors as it had predicted. Yet total weekly attendance barely changed. Interviews suggest that regular visitors shifted their trips rather than newcomers discovering the museum. The director wants another trial outside the holiday season before signing permanent evening contracts.',
+      ['What limits the claim that the trial attracted new visitors?', ['The director was absent', 'Weekly attendance hardly changed', 'Evening tickets were more expensive'], 1, 'The weekly total and interviews suggest a shift in timing.'],
+      ['Why repeat the trial?', ['To distinguish seasonal effects', 'To avoid interviewing visitors', 'To cancel staff contracts'], 0, 'Trying a different season tests whether the result holds.']),
+    listening: task('A planner speaks up', 'I would keep one late evening, at least temporarily. The survey looks positive, but it was filled in at the exit, so it tells us little about people who stayed away. Before we add another night, I would ask nearby shift workers what opening time would actually suit them.',
+      ['Which group is missing from the survey?', ['Only the museum guides', 'Only people who bought gifts', 'People who did not visit'], 2, 'An exit survey only reaches visitors.'],
+      ['What is the speaker recommending?', ['A limited trial plus wider research', 'Immediate expansion', 'Closing every evening'], 0, 'The speaker supports one night while asking others about suitable times.']),
+    speaking: task('Brief the museum committee', 'In 90 seconds, recommend a decision on night opening. Weigh the survey against the attendance figures, acknowledge a limitation and name one measurable next step.'),
+    writing: task('Make a measured recommendation', 'Write a 140–180 word recommendation for the director. Contrast two interpretations of the trial, support your preferred one and propose evidence that could change your mind.'),
+  },
+  {
+    id: 'path-b2-housing', level: 'B2', title: 'Thương lượng trong cộng đồng', description: 'Nhận ra quan điểm đối lập và đề xuất một thỏa hiệp khả thi.',
+    reading: task('Whose courtyard?', 'Residents asked to turn an unused courtyard into a garden. The budget covers planting but not maintenance. Support was wide until a draft agreement required each household to volunteer monthly. Tenants on irregular shifts objected to a fixed rota, while older residents worried that an entirely informal scheme would collapse after summer.',
+      ['What changed some residents’ views?', ['A lack of sunlight', 'The fixed volunteering duty', 'A rise in rent'], 1, 'Support weakened when the monthly rota was announced.'],
+      ['Which issue concerns both sides?', ['Keeping the garden running', 'Building more flats', 'Who may grow flowers'], 0, 'Both objections concern how maintenance would work over time.']),
+    listening: task('A proposal from a neighbour', 'A rota need not mean a fixed Saturday. We could publish a list of tasks each month and let people claim any two. Someone who cannot lift heavy bags could manage the orders. My only condition is that we try it until autumn and agree now who will check whether the work was actually done.',
+      ['What makes the proposal flexible?', ['Tasks become optional for everyone', 'People choose suitable jobs', 'Only two residents work'], 1, 'Residents choose tasks that suit their schedule and ability.'],
+      ['What condition does the speaker add?', ['No autumn planting', 'All deliveries on Saturday', 'A trial with someone checking completion'], 2, 'The plan needs a time limit and accountability.']),
+    speaking: task('Chair the discussion', 'Present both groups’ concerns fairly, then propose a compromise. State one condition and respond to a likely objection in about 90 seconds.'),
+    writing: task('Draft a residents’ agreement', 'Write a 140–180 word proposal for the courtyard. Set out the issue, address two competing needs and explain how the group will evaluate the trial.'),
+  },
+  {
+    id: 'path-c1-archive', level: 'C1', title: 'Đọc giữa các dòng', description: 'Phân tích cách lựa chọn tư liệu định hình một lập luận công khai.',
+    reading: task('What an archive makes visible', 'The catalogue describes the collection as a portrait of ordinary life, although its acquisition policy once favoured donors able to supply detailed inventories. The newly digitised material is technically open to everyone. Whether its silences become less consequential depends, however, on readers recognising that ease of access and breadth of representation are rather different achievements.',
+      ['What is the author qualifying?', ['The claim that digitisation is useful at all', 'The cost of preparing inventories', 'The implication that access guarantees representation'], 2, 'The author explicitly distinguishes access from representativeness.'],
+      ['Which voices were likely favoured by the old policy?', ['Donors equipped to document their holdings', 'People who never kept written records', 'Anyone who visited the website'], 0, 'The inventory requirement privileged well-documented holdings.']),
+    listening: task('The curator’s reservation', 'I hesitate to call the exhibition inclusive solely because admission is free. That removes one barrier, certainly, but the labels still assume a familiarity with local politics that many visitors do not share. Inviting community editors to revise the captions might do more for access than another publicity campaign, provided we actually accept their edits.',
+      ['What assumption does the curator question?', ['Visitors dislike local history', 'Free entry alone establishes inclusion', 'Captions must be shorter'], 1, 'The curator identifies assumed knowledge as a second barrier.'],
+      ['Why does the final condition matter?', ['Publicity is already complete', 'Captions are legally binding', 'Consultation could otherwise be merely symbolic'], 2, 'Inviting editors is meaningful only if their input changes the captions.']),
+    speaking: task('Challenge a claim tactfully', 'Address an arts board for about two minutes. Acknowledge an improvement in access, qualify its significance and propose an intervention that can be evaluated.'),
+    writing: task('An editorial on access', 'Write a 180–230 word editorial. Distinguish public availability from representation, anticipate an objection, and close with a practical change and a criterion for judging it.'),
+  },
+  {
+    id: 'path-c1-work', level: 'C1', title: 'Diễn giải bằng chứng', description: 'Nhận diện thiên lệch trong số liệu và cân nhắc giới hạn của kết luận.',
+    reading: task('A shorter working week', 'The firms that retained the four-day week reported lower staff turnover. A footnote records that firms which abandoned the trial stopped supplying data. The association is encouraging, but the headline treats the survivors as if they were a random cross-section. Nothing in the report establishes whether employees at the firms that dropped out fared better or worse.',
+      ['Which weakness does the footnote reveal?', ['The sample excludes firms that discontinued the trial', 'No firm kept the scheme', 'All remaining firms lost staff'], 0, 'Data collection stopped when a firm abandoned the trial.'],
+      ['Which conclusion is justified?', ['Turnover rose everywhere else', 'All firms should adopt the scheme', 'The reported association has limited reach'], 2, 'The missing outcomes prevent a broad inference.']),
+    listening: task('Reading a survey cautiously', 'I am less troubled by the small sample than by the question the staff were asked. Saying you prefer the shorter week is not the same as saying your workload is sustainable. If we merge those answers into a single approval rating, the people most enthusiastic about the policy may also be the ones quietly heading for burnout.',
+      ['What chiefly concerns the speaker?', ['The exact number of departments', 'Treating distinct judgments as one', 'A shortage of enthusiastic staff'], 1, 'Preference and sustainability measure different things.'],
+      ['What could a high approval rating conceal?', ['Falling interest in holidays', 'An independent audit', 'Unsustainable pressure on supporters'], 2, 'Staff may like the policy while experiencing excessive workload.']),
+    speaking: task('Respond to a policy briefing', 'Explain why a promising finding is still inconclusive. Distinguish two measures and design a follow-up that could challenge your own reading of the evidence.'),
+    writing: task('A note for the board', 'Write 180–230 words on the proposed working week. Identify a selection problem, distinguish two outcomes and recommend a proportionate decision despite uncertainty.'),
+  },
+  {
+    id: 'path-c2-credit', level: 'C2', title: 'Sắc thái của sự đồng thuận', description: 'Giải mã hàm ý, giọng điệu và điều một lời khen khéo léo để ngỏ.',
+    reading: task('The art of giving credit', 'The foreword praises the translation for being so natural that one forgets it is a translation. A compliment, surely; yet it quietly makes the translator’s disappearance the measure of success. Were the same critic to praise a conductor for making an orchestra sound unconducted, we might at least pause over the labour that such apparent effortlessness has cost.',
+      ['What does the conductor analogy accomplish?', ['It ranks music above translation', 'It questions an apparently uncomplicated compliment', 'It claims that both crafts lack agency'], 1, 'The analogy reveals labour concealed by the appearance of effortlessness.'],
+      ['What is the effect of “A compliment, surely”?', ['It briefly grants a reading before unsettling it', 'It dismisses the foreword as insincere', 'It resolves the author’s reservations'], 0, 'The concession sets up a qualification of the praise.']),
+    listening: task('The reviewer’s afterthought', 'I can hardly fault the sentence for sounding effortless; that was plainly the intention. What I resist is the little leap from effortless to inevitable, as though no plausible alternative wording ever existed. You can admire the choice more, I think, once you stop pretending that there was no choice to admire.',
+      ['Which distinction underpins the argument?', ['Between praise and politeness', 'Between literal and figurative meaning', 'Between a skilful effect and an unavoidable wording'], 2, 'The speaker objects to treating fluent phrasing as the only possible choice.'],
+      ['What paradox closes the comment?', ['Acknowledging alternatives can heighten appreciation', 'Critics must never approve a translation', 'Effort always makes a sentence worse'], 0, 'Recognising choice makes the translator’s skill more visible.']),
+    speaking: task('Reframe the compliment', 'Give a two-minute response to the reviewer for listeners unfamiliar with translation. Preserve the tension in the argument, develop an analogy of your own and indicate where that analogy breaks down.'),
+    writing: task('A reply in the literary pages', 'Write 220–280 words responding to the foreword. Move between concession and rebuttal, analyse how one choice of wording frames the issue, and leave the reader with a qualified judgment.'),
+  },
+  {
+    id: 'path-c2-memory', level: 'C2', title: 'Ký ức và sự diễn giải', description: 'Tổng hợp các cách đọc mâu thuẫn, giữ được sắc thái và giới hạn của bằng chứng.',
+    reading: task('A city remembers', 'The plaque resolves the dispute by saying the square was “returned to the public”. Returned by whom, and after what absence, the bronze declines to say. Its economy is admirable if the aim is consensus; less so if consensus consists in leaving undisturbed precisely the assumptions that brought the disputants to the square in the first place.',
+      ['What does the author imply about the passive wording?', ['It deliberately misquotes a law', 'It leaves responsibility and prior ownership unexamined', 'It settles who owned the square'], 1, 'The omitted agent and undefined absence are central to the critique.'],
+      ['How should “its economy is admirable” be read?', ['As conditional praise with an ironic edge', 'As an objection to the price of bronze', 'As an endorsement of the final interpretation'], 0, 'The praise is explicitly limited to an aim the author then questions.']),
+    listening: task('An apparently neutral caption', 'My objection is not that the inscription is inaccurate. Indeed, its peculiar strength is that each faction can recognise its own story in it. The difficulty begins when that very adaptability is offered as proof that the factions have agreed. Sharing a sentence is a modest achievement; sharing what it commits you to is quite another.',
+      ['What does the speaker grant the inscription?', ['That it resolves the factual dispute', 'That it expresses a single interpretation', 'That opposing groups can both identify with it'], 2, 'The wording can accommodate different stories.'],
+      ['What inference does the speaker reject?', ['That common wording entails common commitments', 'That captions can ever be revised', 'That the groups understand the words'], 0, 'Agreement about a sentence need not extend to what it implies.']),
+    speaking: task('Mediate between two readings', 'Address a divided public meeting. Articulate why the same inscription satisfies both factions and why that agreement may unravel. Propose a wording and assess the political cost of your choice.'),
+    writing: task('Two captions, two histories', 'Write a 220–280 word critical commentary comparing two possible captions for the square. Analyse agency and implication, give the strongest defence of each, then justify a nuanced editorial decision.'),
+  },
+];

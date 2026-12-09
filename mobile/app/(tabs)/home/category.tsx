@@ -1,73 +1,36 @@
-import { useState } from 'react';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import { Text } from '@/components/typography';
-import { Copy, LearningScreen, Pending, useFocusedData } from '@/components/Learning';
-import { IconTile, SearchBox } from '@/components/DiscoveryUI';
-import { useAppColors } from '@/src/theme';
-import type { ExamSummary } from '@/src/exams';
+import { DiscoveryRow, skillVisuals, type IconName } from '@/components/DiscoveryUI';
+import { Copy, LearningScreen, Pending, Section, useFocusedData } from '@/components/Learning';
+import type { Category } from '@/src/types';
+
+const visuals: Record<string, { icon: IconName; background?: string; ink?: string }> = {
+  reading: skillVisuals.READING,
+  listening: skillVisuals.LISTENING,
+  speaking: skillVisuals.SPEAKING,
+  writing: skillVisuals.WRITING,
+};
 
 export default function Categories() {
-  const c = useAppColors();
-  const tests = useFocusedData<ExamSummary[]>('/exams');
-  const [query, setQuery] = useState('');
-  const term = query.trim().toLowerCase();
-  const available = tests.data?.filter((test) =>
-    [test.title, ...test.tags].some((text) => text.toLowerCase().includes(term)),
-  );
+  const categories = useFocusedData<Category[]>('/me/categories');
   return (
-    <LearningScreen title="English practice" back>
-      <SearchBox
-        label="Find English practice"
-        placeholder="Search by title or skill…"
-        value={query}
-        onChange={setQuery}
-        onSubmit={() => setQuery(query.trim())}
-        clear={() => setQuery('')}
-      />
-      <Pending {...tests} />
-      {available?.length === 0 && <Copy>No matching tests or quizzes.</Copy>}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {available?.map((test) => (
-          <Pressable
-            key={test.id}
-            accessibilityRole="button"
-            accessibilityLabel={test.title}
-            onPress={() =>
-              router.push({
-                pathname: '/study/exam/[id]',
-                params: { id: test.id, ...(!test.paper && { mini: '1' }) },
-              })
-            }
-            style={({ pressed }) => ({
-              width: '31%',
-              flexGrow: 1,
-              maxWidth: '47%',
-              minHeight: 108,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              padding: 9,
-              borderRadius: 18,
-              borderWidth: 1,
-              borderColor: c.border,
-              backgroundColor: pressed ? c.lavender : c.white,
-            })}
-          >
-            <IconTile
-              icon={test.paper ? 'document-text-outline' : 'flash-outline'}
-              background={test.paper ? '#E8F1FF' : '#FFF1D5'}
-              ink={test.paper ? '#1252B6' : '#795414'}
-            />
-            <Text
-              numberOfLines={3}
-              style={{ fontSize: 13, fontWeight: '600', color: c.ink, textAlign: 'center' }}
-            >
-              {test.title.replace(' · Reading and Writing', '')}
-            </Text>
-          </Pressable>
+    <LearningScreen title="Categories" back>
+      <Section title="Khóa học theo kỹ năng">
+        <Pending {...categories} />
+        {!categories.loading && categories.data?.length === 0 && <Copy>Chưa có danh mục.</Copy>}
+        {categories.data?.map((category) => (
+          <DiscoveryRow
+            key={category.id}
+            {...(visuals[category.id] ?? { icon: 'library-outline' })}
+            title={category.name}
+            detail={category._count ? `${category._count.courses} khóa học` : undefined}
+            onPress={() => router.push({ pathname: '/home/search', params: { category: category.id, label: category.name } })}
+          />
         ))}
-      </View>
+      </Section>
+      <Section title="Luyện thi và kiểm tra">
+        <DiscoveryRow title="Online Exam" icon="document-text-outline" onPress={() => router.push('/study/exam')} />
+        <DiscoveryRow title="Mini Quiz" icon="flash-outline" onPress={() => router.push('/study/quiz')} />
+      </Section>
     </LearningScreen>
   );
 }

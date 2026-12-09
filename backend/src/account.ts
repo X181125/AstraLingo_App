@@ -8,16 +8,17 @@ import { z } from 'zod';
 import { ApiError, ok } from './http.js';
 import { privateBucket } from './learning-services.js';
 import { studyDate } from './study.js';
+import { cefrLevels, detachPlacement, lockLearner } from './learner-level.js';
 import type { Config } from './config.js';
 
 export const publicUser = {
-  id: true, name: true, email: true, nativeLang: true, targetLang: true,
+  id: true, name: true, email: true, role: true, nativeLang: true, targetLang: true,
   level: true, createdAt: true, preferences: true, onboardedAt: true,
 } as const;
 const sessionUser = { ...publicUser, tokenVersion: true } as const;
 const email = z.email().max(254);
 const name = z.string().trim().min(2).max(60);
-const userFields = z.object({ name, nativeLang: z.enum(['vi', 'en', 'other']), level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) });
+const userFields = z.object({ name, nativeLang: z.enum(['vi', 'en', 'other']), level: z.enum(cefrLevels) });
 const preferenceFields = z.object({
   goal: z.enum(['study', 'work', 'travel', 'daily']),
   ageGroup: z.enum(['under18', '18-24', '25-34', '35+']),
@@ -202,27 +203,45 @@ export function accountRouter(db: PrismaClient, config: Config, auth: RequestHan
 
   router.put('/onboarding', async (req, res) => {
     const id = res.locals.user.id as string;
-    const { preferences, ...profile } = userFields.omit({ name: true }).extend({ preferences: preferenceFields }).parse(req.body);
-    ok(res, await db.user.update({ where: { id }, data: { ...profile, preferences, onboardedAt: new Date() }, select: publicUser }));
+    const { preferences, ...profile } = userFields.omit({ name: true }).partial({ level: true })
+      .extend({ preferences: preferenceFields }).parse(req.body);
+    const user = await db.$transaction(async tx => {
+      await lockLearner(tx, id);
+      if (profile.level) await detachPlacement(tx, id, profile.level);
+      return tx.user.update({ where: { id }, data: { ...profile, preferences, onboardedAt: new Date() }, select: publicUser });
+    });
+    ok(res, user);
   });
 
   router.patch('/profile', async (req, res) => {
     const id = res.locals.user.id as string;
-    const { appearance, dailyMinutes, ...data } = userFields.partial().extend({
-      appearance: preferenceFields.shape.appearance.optional(), dailyMinutes: preferenceFields.shape.dailyMinutes.optional(),
+    const { appearance, dailyMinutes, confirmLevel, ...data } = userFields.partial().extend({
+      confirmLevel: z.boolean().optional(), appearance: preferenceFields.shape.appearance.optional(), dailyMinutes: preferenceFields.shape.dailyMinutes.optional(),
     }).parse(req.body);
-    const user = await db.user.findUniqueOrThrow({ where: { id }, select: { preferences: true } });
-    const preferences = user.preferences && typeof user.preferences === 'object' && !Array.isArray(user.preferences) ? user.preferences : {};
-    ok(res, await db.user.update({ where: { id }, data: { ...data, preferences: {
-      ...preferences, ...(appearance === undefined ? {} : { appearance }), ...(dailyMinutes === undefined ? {} : { dailyMinutes }),
-    } }, select: publicUser }));
+    const updated = await db.$transaction(async tx => {
+      await lockLearner(tx, id);
+      if (data.level) await detachPlacement(tx, id, confirmLevel ? undefined : data.level);
+      const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { preferences: true } });
+      const preferences = user.preferences && typeof user.preferences === 'object' && !Array.isArray(user.preferences) ? user.preferences : {};
+      return tx.user.update({ where: { id }, data: { ...data, preferences: {
+        ...preferences, ...(appearance === undefined ? {} : { appearance }), ...(dailyMinutes === undefined ? {} : { dailyMinutes }),
+      } }, select: publicUser });
+    });
+    ok(res, updated);
   });
 
   router.get('/progress', async (_req, res) => {
     const userId = res.locals.user.id as string;
     const [summary, scores, reviewCount, days, shortQuizzes, exams] = await Promise.all([
       db.studyAttempt.groupBy({ by: ['mode', 'state'], where: { userId, state: { in: ['SUBMITTED', 'COMPLETED'] } }, _count: { _all: true } }),
-      db.studyAttempt.findMany({ where: { userId, score: { not: null } }, select: { score: true, lesson: { select: { contentType: true } } } }),
+      db.studyAttempt.findMany({
+        where: { userId, OR: [{ score: { not: null } }, { teacherReview: { publishedAt: { not: null } } }] },
+        select: {
+          score: true,
+          lesson: { select: { contentType: true } },
+          teacherReview: { select: { score: true, publishedAt: true } },
+        },
+      }),
       db.cardReview.count({ where: { userId } }),
       db.studyDay.findMany({ where: { userId }, orderBy: { day: 'desc' }, take: 366, select: { day: true } }),
       db.quizAttempt.count({ where: { userId, result: { not: Prisma.DbNull } } }),
@@ -234,7 +253,9 @@ export function accountRouter(db: PrismaClient, config: Config, auth: RequestHan
     let streak = 0;
     while (daySet.has(new Date(cursor).toISOString().slice(0, 10))) { streak++; cursor -= 86_400_000; }
     const skills = (['READING', 'LISTENING', 'SPEAKING', 'WRITING'] as const).map(skill => {
-      const values = scores.filter(item => item.lesson.contentType === skill).map(item => item.score!);
+      const values = scores.filter(item => item.lesson.contentType === skill)
+        .map(item => item.teacherReview?.publishedAt ? item.teacherReview.score : item.score)
+        .filter((value): value is number => value !== null);
       return { skill, graded: values.length, average: values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null };
     });
     ok(res, { attempts: summary.reduce((sum, item) => sum + item._count._all, 0), completedQuizzes: shortQuizzes + exams,

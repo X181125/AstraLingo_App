@@ -1,0 +1,233 @@
+{
+  "path-a1-library": {
+    "durationSec": 14.161,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "Hello, Sam."
+      },
+      {
+        "second": 2.634,
+        "text": "Your blue book is here."
+      },
+      {
+        "second": 5.148,
+        "text": "Come to the small desk near the window."
+      },
+      {
+        "second": 8.477,
+        "text": "Bring your library card."
+      },
+      {
+        "second": 11.312,
+        "text": "I am here until four today."
+      }
+    ]
+  },
+  "path-a2-market": {
+    "durationSec": 15.58,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "Hi Ana, it is Mai."
+      },
+      {
+        "second": 2.624,
+        "text": "The bus is late, so I will not reach the market until eleven."
+      },
+      {
+        "second": 7.573,
+        "text": "Please get the bread first."
+      },
+      {
+        "second": 10.167,
+        "text": "I will meet you by the flower stall."
+      },
+      {
+        "second": 13.146,
+        "text": "We can walk home together."
+      }
+    ]
+  },
+  "path-a2-trip": {
+    "durationSec": 16.116,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "Welcome to the lake boat."
+      },
+      {
+        "second": 2.214,
+        "text": "Today we leave from gate three, next to the café."
+      },
+      {
+        "second": 6.458,
+        "text": "Please keep your ticket with you."
+      },
+      {
+        "second": 9.112,
+        "text": "On the way back, the last boat is at six, not seven, because it gets dark early."
+      }
+    ]
+  },
+  "path-b1-club": {
+    "durationSec": 18.534,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "Hi, it is Mira."
+      },
+      {
+        "second": 2.274,
+        "text": "Our usual room is being painted, so Thursday’s meeting will be in the garden room upstairs."
+      },
+      {
+        "second": 8.363,
+        "text": "The screen there is small."
+      },
+      {
+        "second": 10.497,
+        "text": "Could you email everyone the scene before lunch?"
+      },
+      {
+        "second": 13.821,
+        "text": "That way people can watch it at home if they cannot see it clearly at the meeting."
+      }
+    ]
+  },
+  "path-b1-repair": {
+    "durationSec": 18.199,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "Hello Jon."
+      },
+      {
+        "second": 1.639,
+        "text": "Your bicycle is ready at last."
+      },
+      {
+        "second": 4.278,
+        "text": "Please return the spare bike before five tomorrow."
+      },
+      {
+        "second": 7.752,
+        "text": "If work finishes too late, call me this evening and I can leave the key with our neighbour."
+      },
+      {
+        "second": 13.246,
+        "text": "Do not leave the spare outside overnight; we need it for an early customer."
+      }
+    ]
+  },
+  "path-b2-pilot": {
+    "durationSec": 18.0,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "I would keep one late evening, at least temporarily."
+      },
+      {
+        "second": 3.904,
+        "text": "The survey looks positive, but it was filled in at the exit, so it tells us little about people who stayed away."
+      },
+      {
+        "second": 11.342,
+        "text": "Before we add another night, I would ask nearby shift workers what opening time would actually suit them."
+      }
+    ]
+  },
+  "path-b2-housing": {
+    "durationSec": 17.789,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "A rota need not mean a fixed Saturday."
+      },
+      {
+        "second": 2.924,
+        "text": "We could publish a list of tasks each month and let people claim any two."
+      },
+      {
+        "second": 7.588,
+        "text": "Someone who cannot lift heavy bags could manage the orders."
+      },
+      {
+        "second": 11.516,
+        "text": "My only condition is that we try it until autumn and agree now who will check whether the work was actually done."
+      }
+    ]
+  },
+  "path-c1-archive": {
+    "durationSec": 19.844,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "I hesitate to call the exhibition inclusive solely because admission is free."
+      },
+      {
+        "second": 4.369,
+        "text": "That removes one barrier, certainly, but the labels still assume a familiarity with local politics that many visitors do not share."
+      },
+      {
+        "second": 11.867,
+        "text": "Inviting community editors to revise the captions might do more for access than another publicity campaign, provided we actually accept their edits."
+      }
+    ]
+  },
+  "path-c1-work": {
+    "durationSec": 16.735,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "I am less troubled by the small sample than by the question the staff were asked."
+      },
+      {
+        "second": 4.249,
+        "text": "Saying you prefer the shorter week is not the same as saying your workload is sustainable."
+      },
+      {
+        "second": 8.812,
+        "text": "If we merge those answers into a single approval rating, the people most enthusiastic about the policy may also be the ones quietly heading for burnout."
+      }
+    ]
+  },
+  "path-c2-credit": {
+    "durationSec": 17.4,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "I can hardly fault the sentence for sounding effortless; that was plainly the intention."
+      },
+      {
+        "second": 5.049,
+        "text": "What I resist is the little leap from effortless to inevitable, as though no plausible alternative wording ever existed."
+      },
+      {
+        "second": 11.407,
+        "text": "You can admire the choice more, I think, once you stop pretending that there was no choice to admire."
+      }
+    ]
+  },
+  "path-c2-memory": {
+    "durationSec": 18.229,
+    "transcript": [
+      {
+        "second": 0.0,
+        "text": "My objection is not that the inscription is inaccurate."
+      },
+      {
+        "second": 3.194,
+        "text": "Indeed, its peculiar strength is that each faction can recognise its own story in it."
+      },
+      {
+        "second": 8.217,
+        "text": "The difficulty begins when that very adaptability is offered as proof that the factions have agreed."
+      },
+      {
+        "second": 13.316,
+        "text": "Sharing a sentence is a modest achievement; sharing what it commits you to is quite another."
+      }
+    ]
+  }
+}

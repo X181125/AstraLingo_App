@@ -15,7 +15,7 @@ import { useAuth } from '@/src/auth';
 
 export default function Explain() {
   const { token } = useAuth();
-  const available = useFocusedData<{ gemini: boolean }>('/learn/ai/capabilities');
+  const available = useFocusedData<{ available: boolean }>('/learn/ai/capabilities');
   const action = useAction();
   const [input, setInput] = useState('');
   const [result, setResult] = useState<{ word: string; meaning: string }>();
@@ -24,15 +24,15 @@ export default function Explain() {
       <Pending {...available} />
       <ActionNotice action={action} />
       <Input label="Từ hoặc câu tiếng Anh" multiline value={input} maxLength={1500} onChangeText={setInput} />
-      {available.data && !available.data.gemini && (
+      {available.data && !available.data.available && (
         <Copy>
-          Chức năng giải thích cần khóa Gemini trên máy chủ. Bạn vẫn có thể tra từ trong English Explorer.
+          Chức năng giải thích cần cấu hình AI trên máy chủ. Bạn vẫn có thể tra từ trong English Explorer.
         </Copy>
       )}
       <Button
         label="Giải thích"
         icon="sparkles-outline"
-        disabled={!available.data?.gemini || !input.trim()}
+        disabled={!available.data?.available || !input.trim()}
         loading={action.busy}
         onPress={() =>
           void action.run(async () => {

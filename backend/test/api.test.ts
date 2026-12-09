@@ -1,4 +1,5 @@
 import routeContract from './mobile-routes.json' with {type:'json'};
+import { testPlacement } from './placement.js';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,6 +9,7 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { seed } from '../prisma/seed-data.js';
+import { verifyJourneys } from './journey.js';
 import type { Config } from '../src/config.js';
 
 let local: Awaited<ReturnType<typeof startPrismaDevServer>>;
@@ -42,6 +44,10 @@ after(async () => {
   } finally { await db?.$disconnect(); await local?.close(); }
 });
 
+test('four-skill placement keeps student evidence, updates the active path and isolates teacher review', async () => {
+  await testPlacement(createApp(db, testConfig(), async () => {}), db);
+});
+
 test('registration, login, protected profile, search, categories and idempotent enrollment', async () => {
   await request(app).post('/api/auth/register').send({ name: 'A', email: 'bad', password: 'short' }).expect(400);
   const registered = await request(app).post('/api/auth/register').send({ name: 'Người kiểm thử', email: ' TEST@Example.com ', password: 'First@12345' }).expect(201);
@@ -55,7 +61,8 @@ test('registration, login, protected profile, search, categories and idempotent 
   const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(200);
   assert.equal(me.body.data.id, user.id);
   const categories = await request(app).get('/api/categories').expect(200); assert.equal(categories.body.data.length, 5);
-  const courses = await request(app).get('/api/courses').expect(200); assert.equal(courses.body.data.total, 5);
+  const courses = await request(app).get('/api/courses').expect(200);
+  assert.equal(courses.body.data.total, await db.course.count({where: {language: 'en'}}));
   assert.ok(courses.body.data.items.every((course: { language: string }) => course.language === 'en'));
   await request(app).get('/api/courses?language=ja').expect(400);
   await request(app).get('/api/courses/japanese-hello').expect(404);
@@ -70,6 +77,10 @@ test('registration, login, protected profile, search, categories and idempotent 
   // Another account cannot see this enrollment.
   const second = await request(app).post('/api/auth/register').send({ name: 'Bạn thứ hai', email: 'second@example.com', password: 'Second@12345' }).expect(201);
   const secondList = await request(app).get('/api/me/enrollments').set('Authorization', `Bearer ${second.body.data.token}`).expect(200); assert.equal(secondList.body.data.length, 0);
+});
+
+test('all learner levels have playable milestones and only demonstrated mastery advances the journey', async () => {
+  await verifyJourneys(createApp(db, testConfig(), async () => {}), db);
 });
 
 test('reset is non-enumerating, rejects bad codes, consumes code once and revokes old JWT', async () => {
@@ -592,4 +603,270 @@ test('Writing AI validates and protects drafts, audits provider results, and exp
   } finally {
     await db.contentItem.delete({ where: { id: privateLesson.id } });
   }
+});
+
+test('media AI accepts PNG, normalizes native audio and uses the Speaking model override', async (t) => {
+  const session = await request(app).post('/api/auth/register')
+    .send({ name: 'Media learner', email: 'media-ai@example.test', password: 'Valid@12345' }).expect(201);
+  const authorization = 'Bearer ' + session.body.data.token;
+  const api = request(createApp(db, {
+    ...testConfig(),
+    GEMINI_API_KEY: 'fixture-only',
+    GEMINI_MODEL: 'fixture-general',
+    GEMINI_SPEAKING_MODEL: 'fixture-speaking',
+  }, async () => {}));
+  const calls: { url: string; mimeType: string }[] = [];
+  const realFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.startsWith('https://generativelanguage.googleapis.com/')) return realFetch(input, init);
+    const payload = JSON.parse(String(init?.body));
+    const mimeType = payload.contents[0].parts[1].inlineData.mimeType;
+    calls.push({ url, mimeType });
+    const result = mimeType.startsWith('image/')
+      ? { words: [{ front: 'leaf', back: 'lá cây' }] }
+      : { score: 82, criteria: [{ name: 'Pronunciation', score: 82, comment: 'Clear' }], strengths: [], improvements: [] };
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }] });
+  });
+
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==';
+  const imageInput = { task: 'image-vocabulary', data: png };
+  await api.post('/api/learn/ai').set('Authorization', authorization)
+    .send({ ...imageInput, mimeType: 'image/jpeg' }).expect(400);
+  await api.post('/api/learn/ai').set('Authorization', authorization)
+    .send({ ...imageInput, mimeType: 'image/png' }).expect(200);
+  const speaking = await db.contentItem.findFirstOrThrow({ where: { contentType: 'SPEAKING', status: 'PUBLISHED' } });
+  const audio = await api.post('/api/study/audio').set('Authorization', authorization)
+    .send({ mimeType: 'audio/mp4', data: Buffer.from('0000ftypmp42').toString('base64') }).expect(201);
+  const submission = await api.post(`/api/study/lessons/${speaking.id}/submission`).set('Authorization', authorization)
+    .send({ audioId: audio.body.data.id, submit: true }).expect(201);
+  const grade = await api.post(`/api/study/attempts/${submission.body.data.id}/feedback`).set('Authorization', authorization).expect(200);
+  assert.equal(grade.body.data.score, 82);
+  assert.equal(grade.body.data.state, 'COMPLETED');
+  assert.deepEqual(calls.map(({ url, mimeType }) => [url.split('/').at(-1), mimeType]), [
+    ['fixture-general:generateContent', 'image/png'],
+    ['fixture-speaking:generateContent', 'audio/m4a'],
+  ]);
+});
+
+test('Writing saves CJK drafts within the advertised character limit', async () => {
+  const session = await request(app).post('/api/auth/register')
+    .send({ name: 'Long draft learner', email: 'long-draft@example.test', password: 'Valid@12345' }).expect(201);
+  const text = '語'.repeat(15_000);
+  const result = await request(app).post('/api/study/lessons/english-first-steps-4/submission')
+    .set('Authorization', 'Bearer ' + session.body.data.token).send({ text, submit: false }).expect(201);
+  assert.equal(result.body.data.response.text, text);
+});
+
+test('seeded listening audio can play when Expo and the API use different origins', async () => {
+  await request(app).head('/api/media/listening/english-first-steps-2.wav')
+    .expect('Cross-Origin-Resource-Policy', 'cross-origin')
+    .expect(200);
+  await request(app).get('/api/health')
+    .expect('Cross-Origin-Resource-Policy', 'same-origin')
+    .expect(200);
+});
+
+test('Writing review separates admin AI and draft feedback from the result delivered to the learner', async (t) => {
+  const password = 'WritingReview@123';
+  const register = (name: string, email: string, role?: string) =>
+    request(app).post('/api/auth/register').send({ name, email, password, role }).expect(201);
+  const adminEmail = 'writing-review-admin@example.test';
+  await register('Review admin', adminEmail);
+  await db.user.update({ where: { email: adminEmail }, data: { role: 'ADMIN' } });
+  const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password }).expect(200);
+  assert.equal(login.body.data.user.role, 'ADMIN');
+  const student = await register('Writing learner', 'writing-review-learner@example.test', 'ADMIN');
+  assert.equal(student.body.data.user.role, 'LEARNER');
+  const outsider = await register('Other learner', 'writing-review-outsider@example.test');
+  const admin = { Authorization: 'Bearer ' + login.body.data.token };
+  const learner = { Authorization: 'Bearer ' + student.body.data.token };
+  const other = { Authorization: 'Bearer ' + outsider.body.data.token };
+  const queue = '/api/admin/writing';
+  const inbox = '/api/writing/results';
+  const lesson = '/api/study/lessons/english-first-steps-4';
+
+  await request(app).get(queue).expect(401);
+  await request(app).get(queue).set(learner).expect(403);
+  const draft = await request(app).post(lesson + '/submission').set(learner)
+    .send({ text: 'I study at the library.', submit: false }).expect(201);
+  const attemptId = draft.body.data.id as string;
+  const detail = queue + '/' + attemptId;
+  await request(app).get(detail).set(admin).expect(404);
+  await request(app).post(lesson + '/submission').set(learner)
+    .send({ text: 'I study at the library.', attemptId, submit: true }).expect(200);
+  const pending = await request(app).get(queue).set(admin).expect(200);
+  assert.ok(pending.body.data.items.some((row: { id: string }) => row.id === attemptId));
+  await request(app).get(detail).set(learner).expect(403);
+  await request(app).post(detail + '/ai-feedback').set(learner).expect(403);
+  await request(app).post(detail + '/ai-feedback').set(admin).expect(503);
+
+  const providerApp = createApp(db, {
+    ...testConfig(), OPENAI_API_KEY: 'fixture-openai', GEMINI_API_KEY: 'fixture-gemini',
+  }, async () => {});
+  const provider = request(providerApp);
+  const capabilityPath = '/api/learn/ai/capabilities';
+  const configured = await provider.get(capabilityPath).set(learner).expect(200);
+  assert.deepEqual(configured.body.data, { available: true, provider: 'openai', gemini: true });
+  const unconfigured = await request(app).get(capabilityPath).set(learner).expect(200);
+  assert.deepEqual(unconfigured.body.data, { available: false, provider: null, gemini: false });
+  const aiFeedback = { score: 76, strengths: ['Clear topic'], improvements: ['Add a reason'], criteria: [] };
+  const realFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.startsWith('https://api.openai.com/') && !url.startsWith('https://generativelanguage.googleapis.com/')) {
+      return realFetch(input, init);
+    }
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer fixture-openai');
+    const payload = JSON.parse(String(init?.body));
+    assert.equal(payload.model, 'gpt-5.4-mini');
+    assert.equal(payload.store, false);
+    assert.equal(payload.text.format.type, 'json_object');
+    const [developer, user] = payload.input;
+    assert.equal(developer.role, 'developer');
+    assert.match(developer.content[0].text, /\bJSON\b/i);
+    assert.equal(user.role, 'user');
+    const image = user.content[1];
+    if (image) {
+      assert.equal(image.type, 'input_image');
+      assert.match(image.image_url, /^data:image\/png;base64,/);
+    }
+    const result = image ? { words: [{ front: 'leaf', back: 'lá cây' }] } : aiFeedback;
+    return Response.json({
+      status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(result) }] }],
+    });
+  });
+  const ai = await provider.post(detail + '/ai-feedback').set(admin).expect(200);
+  assert.equal(ai.body.data.aiFeedback.score, 76);
+  const aiEnabledDetail = await provider.get(detail).set(admin).expect(200);
+  assert.equal(aiEnabledDetail.body.data.available, true);
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==';
+  await provider.post('/api/learn/ai').set(learner)
+    .send({ task: 'image-vocabulary', mimeType: 'image/png', data: png }).expect(200);
+  const adminDetail = await request(app).get(detail).set(admin).expect(200);
+  assert.equal(adminDetail.body.data.aiFeedback.score, 76);
+  const form = {
+    score: 82, comment: 'Add one example about your class.',
+    criteria: [{ name: 'Coherence', score: 85, comment: 'Logical order' }],
+    suggestedText: 'I study at the library after class.',
+  };
+  await request(app).put(detail + '/review').set(learner).send({ ...form, revision: 0 }).expect(403);
+  await request(app).put(detail + '/review').set(admin).send({ ...form, score: 103, revision: 0 }).expect(400);
+  const saved = await request(app).put(detail + '/review').set(admin).send({ ...form, revision: 0 }).expect(200);
+  assert.equal(saved.body.data.publishedAt, null);
+  const attempts = await request(app).get(lesson + '/attempts').set(learner).expect(200);
+  const visible = attempts.body.data.find((item: { id: string }) => item.id === attemptId);
+  assert.equal(visible.feedback, null);
+  assert.equal(visible.writingReview, null);
+  assert.equal(visible.adminAiReview, undefined);
+  assert.deepEqual((await request(app).get(inbox).set(learner).expect(200)).body.data.items, []);
+  await request(app).get(inbox + '/' + attemptId).set(learner).expect(404);
+
+  const results = await Promise.all([1, 2].map(() =>
+    request(app).put(detail + '/review').set(admin).send({ ...form, revision: saved.body.data.revision, publish: true })));
+  assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
+  const published = await request(app).get(inbox + '/' + attemptId).set(learner).expect(200);
+  assert.equal(published.body.data.review.score, 82);
+  assert.equal(published.body.data.review.comment, form.comment);
+  assert.equal(published.body.data.review.suggestedText, form.suggestedText);
+  assert.equal(published.body.data.text, 'I study at the library.');
+  assert.equal(published.body.data.aiFeedback, undefined);
+  const history = await request(app).get(inbox).set(learner).expect(200);
+  assert.equal(history.body.data.items[0].attempt.id, attemptId);
+  await request(app).get(inbox + '/' + attemptId).set(other).expect(404);
+  const progress = await request(app).get('/api/account/progress').set(learner).expect(200);
+  assert.ok(progress.body.data.skills.some((item: { skill: string; average: number; graded: number }) =>
+    item.skill === 'WRITING' && item.average === 82 && item.graded === 1));
+  await db.user.update({ where: { email: adminEmail }, data: { role: 'LEARNER' } });
+  await request(app).get(queue).set(admin).expect(403);
+});
+
+test('admin portal lists Writing and Speaking learners and protects submitted audio and private AI analysis', async (t) => {
+  const password = 'PortalReview@123';
+  const register = (name: string, email: string) =>
+    request(app).post('/api/auth/register').send({ name, email, password }).expect(201);
+  const adminEmail = 'portal-review-admin@example.test';
+  await register('Portal admin', adminEmail);
+  await db.user.update({ where: { email: adminEmail }, data: { role: 'ADMIN' } });
+  const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password }).expect(200);
+  const admin = { Authorization: 'Bearer ' + login.body.data.token };
+  const student = await register('Portal test learner', 'portal-review-learner@example.test');
+  const learner = { Authorization: 'Bearer ' + student.body.data.token };
+  const studentId = student.body.data.id;
+  await request(app).get('/api/admin/learners').set(learner).expect(403);
+  await request(app).post('/api/courses/writing-little-stories/enroll').set(learner).expect(200);
+  await request(app).post('/api/courses/speak-with-confidence/enroll').set(learner).expect(200);
+  const route = '/api/study/lessons/english-first-steps-3';
+  const wav = Buffer.from('RIFF0000WAVEfmt ');
+  const media = await request(app).post('/api/study/audio').set(learner)
+    .send({ mimeType: 'audio/wav', data: wav.toString('base64') }).expect(201);
+  const audioId = media.body.data.id;
+  const draft = await request(app).post(route + '/submission').set(learner).send({ audioId, submit: false }).expect(201);
+  const speaking = '/api/admin/speaking/' + draft.body.data.id;
+  await request(app).get(speaking + '/audio').set(admin).expect(404);
+  await request(app).post(route + '/submission').set(learner)
+    .send({ audioId, attemptId: draft.body.data.id, submit: true }).expect(200);
+  await request(app).get(speaking + '/audio').expect(401);
+  await request(app).get(speaking + '/audio').set(learner).expect(403);
+  await request(app).get(speaking + '/audio').set(admin)
+    .expect('Content-Type', /audio\/wav/).expect('Content-Length', String(wav.length)).expect(200);
+  const list = await request(app).get('/api/admin/learners?q=Portal%20test&skill=SPEAKING').set(admin).expect(200);
+  assert.deepEqual(list.body.data.items.map((row: { id: string; speakingCount: number }) => [row.id, row.speakingCount]), [[studentId, 1]]);
+  const detail = await request(app).get('/api/admin/learners/' + studentId + '?skill=SPEAKING').set(admin).expect(200);
+  assert.equal(detail.body.data.items[0].id, draft.body.data.id);
+  assert.deepEqual(detail.body.data.enrollments.map((row: { skills: string[] }) => row.skills[0]).sort(), ['SPEAKING', 'WRITING']);
+
+  const provider = request(createApp(db, { ...testConfig(), OPENAI_API_KEY: 'fixture-openai' }, async () => {}));
+  const realFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    if (!String(input).startsWith('https://api.openai.com/')) return realFetch(input, init);
+    assert.equal(String(input), 'https://api.openai.com/v1/chat/completions');
+    const payload = JSON.parse(String(init?.body));
+    assert.equal(payload.model, 'gpt-audio-1.5');
+    assert.deepEqual(payload.modalities, ['text']);
+    assert.equal(payload.store, false);
+    assert.deepEqual(payload.messages[1].content[1].input_audio, { format: 'wav', data: wav.toString('base64') });
+    const result = payload.messages[0].content.startsWith('Transcribe')
+      ? { segments: [{ startSec: 1, endSec: 2, text: 'Hello there' }] }
+      : { score: 81, criteria: [], strengths: ['Clear'], improvements: [], segments: [{ second: 1, comment: 'Slow down' }] };
+    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] });
+  });
+  await provider.post(speaking + '/ai-feedback').set(admin).expect(200);
+  await provider.post(speaking + '/transcript').set(admin).expect(200);
+  const analysis = await request(app).get(speaking).set(admin).expect(200);
+  assert.equal(analysis.body.data.aiFeedback.score, 81);
+  assert.equal(analysis.body.data.transcript.segments[0].text, 'Hello there');
+  const learnerAttempts = await request(app).get(route + '/attempts').set(learner).expect(200);
+  assert.equal(learnerAttempts.body.data[0].feedback, null);
+  assert.equal(learnerAttempts.body.data[0].response.transcript, undefined);
+
+  const attemptId = draft.body.data.id;
+  const inbox = '/api/speaking/results';
+  const queue = await request(app).get('/api/admin/speaking').set(admin).expect(200);
+  assert.ok(queue.body.data.items.some((item: { id: string }) => item.id === attemptId));
+  await request(app).put('/api/admin/writing/' + attemptId + '/review').set(admin)
+    .send({ score: 86, comment: 'Speak more slowly.', revision: 0 }).expect(404);
+  const form = { score: 86, comment: 'Speak more slowly.', criteria: [{ name: 'Fluency', score: 86, comment: 'Pause between ideas.' }] };
+  await request(app).put(speaking + '/review').set(learner).send({ ...form, revision: 0 }).expect(403);
+  const draftReview = await request(app).put(speaking + '/review').set(admin).send({ ...form, revision: 0 }).expect(200);
+  await request(app).get(inbox + '/' + attemptId).set(learner).expect(404);
+  const ai = await provider.post('/api/study/attempts/' + attemptId + '/feedback').set(learner).expect(200);
+  assert.equal(ai.body.data.score, 81);
+  await request(app).put(speaking + '/review').set(admin)
+    .send({ ...form, revision: draftReview.body.data.revision, publish: true }).expect(200);
+  await request(app).put(speaking + '/review').set(admin)
+    .send({ ...form, revision: draftReview.body.data.revision, publish: true }).expect(409);
+  const result = await request(app).get(inbox + '/' + attemptId).set(learner).expect(200);
+  assert.equal(result.body.data.review.score, 86);
+  assert.equal(result.body.data.audioId, audioId);
+  await request(app).get(inbox + '/' + attemptId).set(admin).expect(404);
+  await request(app).get('/api/writing/results/' + attemptId).set(learner).expect(404);
+  const completed = await request(app).get(route + '/attempts').set(learner).expect(200);
+  assert.equal(completed.body.data[0].speakingReview.score, 86);
+  assert.equal(completed.body.data[0].score, 81);
+  const progress = await request(app).get('/api/account/progress').set(learner).expect(200);
+  assert.ok(progress.body.data.skills.some((item: { skill: string; average: number }) =>
+    item.skill === 'SPEAKING' && item.average === 86));
 });

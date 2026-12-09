@@ -10,6 +10,7 @@ import {
   Input,
   ActionNotice,
   Pending,
+  Highlighted,
   useFocusedData,
   useAction,
 } from './Learning';
@@ -21,7 +22,7 @@ import { LanguageCoach } from './LanguageCoach';
 import { PracticeContent } from '@/app/practice/[id]';
 import { api } from '@/src/api';
 import { useAuth } from '@/src/auth';
-import type { Practice } from '@/src/learning';
+import { skillName, type Annotation, type Practice } from '@/src/learning';
 
 const menu: Record<Practice['contentType'], [string, string][]> = {
   READING: [
@@ -81,6 +82,10 @@ export function LessonWorkspace({
     kind = lesson.contentType.toLowerCase(),
     base = '/study/content/' + kind + '/' + lesson.id;
   const objective = ['READING', 'LISTENING'].includes(lesson.contentType);
+  const annotations = useFocusedData<Annotation[]>(
+    objective && (!section || section === 'transcript') ? '/study/lessons/' + lesson.id + '/annotations' : null,
+  );
+  const highlights = annotations.data?.filter((mark) => mark.kind === 'HIGHLIGHT').map((mark) => mark.quote);
   if (section === 'manage' && path[1] === 'transcript') return <ManageTranscript lesson={lesson} />;
   if (
     section === 'assessments' ||
@@ -112,7 +117,7 @@ export function LessonWorkspace({
   return (
     <LearningScreen
       title={section ? (titles[section] ?? lesson.title) : lesson.title}
-      subtitle={section ? lesson.title : kind.toUpperCase() + ' PRACTICE'}
+      subtitle={section ? lesson.title : skillName[lesson.contentType]}
       back
     >
       {!section && (
@@ -134,9 +139,10 @@ export function LessonWorkspace({
                   audioUrl={lesson.audioUrl}
                   audioId={lesson.audioId}
                   transcript={lesson.transcript}
+                  highlights={highlights}
                 />
               ) : (
-                <Copy selectable>{lesson.body}</Copy>
+                <Copy selectable><Highlighted text={lesson.body} quotes={highlights ?? []} /></Copy>
               )}
             </Panel>
           </Section>
@@ -159,7 +165,7 @@ export function LessonWorkspace({
             </Section>
           )}
           {kind === 'listening' && <RelatedListening id={lesson.publicId} />}
-          {lesson.ownerId === user?.id && (
+          {lesson.ownerId && lesson.ownerId === user?.id && (
             <>
               <Button
                 label="Edit lesson"
@@ -187,6 +193,7 @@ export function LessonWorkspace({
             audioUrl={lesson.audioUrl}
             audioId={lesson.audioId}
             transcript={lesson.transcript}
+            highlights={highlights}
           />
         </Panel>
       ) : section === 'saved-words' ? (
@@ -215,7 +222,7 @@ function ManageTranscript({ lesson }: { lesson: Practice }) {
   );
   const [savedLines, setSavedLines] = useState(lines);
   const [confirmGenerate, setConfirmGenerate] = useState(false);
-  const capabilities = useFocusedData<{ gemini: boolean }>(
+  const capabilities = useFocusedData<{ available: boolean }>(
     lesson.ownerId === user?.id ? '/learn/ai/capabilities' : null,
   );
   return (
@@ -265,7 +272,7 @@ function ManageTranscript({ lesson }: { lesson: Practice }) {
               })
             }
           />
-          {capabilities.data?.gemini && !!lesson.audioId && (
+          {capabilities.data?.available && !!lesson.audioId && (
             <Section title="Transcript bằng AI">
               {lines !== savedLines && <Copy>Lưu thay đổi trước khi tạo lại transcript.</Copy>}
               <Button

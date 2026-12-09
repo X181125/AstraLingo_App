@@ -1,4 +1,5 @@
 import { WritingDraftTools, WritingResultTools, WritingStudyAids } from '@/components/WritingTools';
+import { OfficialWritingReview } from '@/components/OfficialWritingReview';
 import { LanguageCoach } from '../../components/LanguageCoach';
 import React, { useState } from 'react';
 import { View } from 'react-native';
@@ -7,6 +8,7 @@ import {
   ActionNotice,
   Answers,
   Choices,
+  Choice,
   Copy,
   Highlighted,
   Input,
@@ -65,8 +67,9 @@ export function PracticeContent({
   initialPanel?: string;
   attemptId?: string;
 }) {
-  const { panel } = useLocalSearchParams<{ panel?: string }>();
-  const [section, setSection] = useState(initialPanel ?? panel ?? 'overview');
+  const { panel, from } = useLocalSearchParams<{ panel?: string; from?: string }>();
+  const guided = from === 'journey';
+  const [section, setSection] = useState(initialPanel ?? panel ?? (guided ? 'practice' : 'overview'));
   const overview = section === 'overview';
   const auth = useAuth();
   const action = useAction();
@@ -74,12 +77,15 @@ export function PracticeContent({
   const marks = useFocusedData<Annotation[]>(
     ['READING', 'LISTENING'].includes(lesson.contentType) ? path + '/annotations' : null,
   );
-  const ai = useFocusedData<{ gemini: boolean }>('/learn/ai/capabilities');
+  const ai = useFocusedData<{ available: boolean; provider: 'openai' | 'gemini' | null }>('/learn/ai/capabilities');
   const [answers, setAnswers] = useState<number[]>([]);
   const [selected, setSelected] = useState<Attempt>();
   const [text, setText] = useState('');
   const [audio, setAudio] = useState<Recording>();
   const [audioId, setAudioId] = useState<string>();
+  const [recording, setRecording] = useState(false);
+  const [autoSpeakingFeedback, setAutoSpeakingFeedback] = useState(true);
+  const [generatingFeedback, setGeneratingFeedback] = useState(false);
   const [draftId, setDraftId] = useState<string>();
   const [kind, setKind] = useState<Annotation['kind']>('HIGHLIGHT');
   const [quote, setQuote] = useState('');
@@ -91,9 +97,15 @@ export function PracticeContent({
   const c = useLearningColors();
   const objective = ['READING', 'LISTENING'].includes(lesson.contentType);
   const writing = lesson.contentType === 'WRITING';
+  const speaking = lesson.contentType === 'SPEAKING';
   const owned = lesson.ownerId === auth.user?.id;
   const published = lesson.status === 'PUBLISHED';
   const highlights = (marks.data ?? []).filter((mark) => mark.kind === 'HIGHLIGHT').map((mark) => mark.quote);
+  const resumable = attempts.data?.find((attempt) => attempt.state === 'DRAFT');
+  const current = selected && (attempts.data?.find((attempt) => attempt.id === selected.id) ?? selected);
+  const official = current?.writingReview ?? current?.speakingReview;
+  const audioCues = !writing && selected?.feedback && 'segments' in selected.feedback ? selected.feedback.segments : undefined;
+  const transcript = selected?.response.segments?.map((line) => ({ second: line.startSec, text: line.text }));
 
   React.useEffect(() => {
     if (!initialPanel || !attempts.data) return;
@@ -102,7 +114,7 @@ export function PracticeContent({
       : ['result', 'review', 'submission'].includes(initialPanel)
         ? attempts.data.find((a) => a.state !== 'DRAFT')
         : undefined;
-    if (row) setSelected(row);
+    if (row) setSelected((current) => !current || current.id === row.id ? row : current);
   }, [attempts.data, initialPanel, attemptId]);
   function selectAttempt(item: Attempt) {
     setSelected(item);
@@ -111,6 +123,16 @@ export function PracticeContent({
     setText(item.response.text ?? '');
     setAudio(undefined);
     setAudioId(item.response.audioId);
+  }
+
+  async function scoreAttempt(id: string) {
+    const item = await api<Attempt>(`/study/attempts/${id}/feedback`, {
+      token: auth.token,
+      method: 'POST',
+      timeoutMs: 55_000,
+    });
+    setSelected((old) => old?.id === item.id ? item : old);
+    attempts.reload();
   }
 
   async function save(submit: boolean) {
@@ -127,30 +149,42 @@ export function PracticeContent({
     attempts.reload();
     setSelected(data);
     setDraftId(submit ? undefined : data.id);
+    if (!submit && !draftId && uploaded) setAudio(undefined);
     if (submit) {
       setText('');
       setAudio(undefined);
       setAudioId(undefined);
+      setSection('result');
     }
     action.setSuccess(submit ? 'Đã nộp bài. Bạn có thể xem lại trong lịch sử.' : 'Đã lưu bản nháp.');
+    if (submit && speaking && autoSpeakingFeedback && ai.data?.available) {
+      setGeneratingFeedback(true);
+      try {
+        await scoreAttempt(data.id);
+      } catch {
+        action.setSuccess('Giáo viên đã nhận bài. Bạn có thể thử lại phần chấm AI trong lịch sử.');
+      } finally {
+        setGeneratingFeedback(false);
+      }
+    }
   }
 
   return (
     <>
       <ActionNotice action={action} />
-      {!initialPanel && (
+      {!initialPanel && !guided && (
         <Choices
           values={
             objective ? ['overview', 'practice', 'history', 'notes'] : ['overview', 'practice', 'history']
           }
-          value={section}
+          value={section === 'result' ? 'history' : section}
           label={(s) =>
             ({ overview: 'Toàn bài', practice: 'Làm bài', history: 'Lịch sử', notes: 'Ghi chú' })[s] ?? s
           }
           onChange={setSection}
         />
       )}
-      {overview && (
+      {(overview || (guided && section === 'practice')) && (
         <Section
           title={
             objective ? (lesson.contentType === 'READING' ? 'Bài đọc' : 'Âm thanh và transcript') : 'Đề bài'
@@ -173,7 +207,7 @@ export function PracticeContent({
           )}
         </Section>
       )}
-      {overview && ai.data?.gemini && (writing || lesson.contentType === 'LISTENING') && (
+      {overview && ai.data?.available && (writing || lesson.contentType === 'LISTENING') && (
         <LanguageCoach kind={writing ? 'writing' : 'listening'} id={lesson.publicId} />
       )}
       {!published && (
@@ -184,7 +218,7 @@ export function PracticeContent({
           </Copy>
         </Panel>
       )}
-      {(overview || section === 'practice') && objective && published && (
+      {!guided && (overview || section === 'practice') && objective && published && (
         <Button
           label="Các bộ câu hỏi và lượt làm"
           icon="albums-outline"
@@ -203,6 +237,7 @@ export function PracticeContent({
           <Button
             label="Nộp đáp án"
             loading={action.busy}
+            disabled={guided && !lesson.questions.every((_, index) => (answers[index] ?? -1) >= 0)}
             onPress={() =>
               void action.run(async () => {
                 const item = await api<Attempt>(path + '/assessment', {
@@ -212,7 +247,7 @@ export function PracticeContent({
                 });
                 setSelected(item);
                 attempts.reload();
-                if (!overview) setSection('history');
+                if (!overview) setSection(guided ? 'result' : 'history');
               })
             }
           />
@@ -220,6 +255,9 @@ export function PracticeContent({
       )}
       {(overview || section === 'practice') && !objective && published && (
         <Section title={writing ? 'Soạn bài viết' : 'Ghi âm và nộp bài'}>
+          {section === 'practice' && resumable && !draftId && !text && !audio && !audioId && (
+            <Button secondary label="Tiếp tục bản nháp" onPress={() => selectAttempt(resumable)} />
+          )}
           {writing ? (
             <>
               <Input
@@ -231,32 +269,43 @@ export function PracticeContent({
                 editable={!action.busy}
               />
               <Copy>{text.trim().split(/\s+/).filter(Boolean).length} từ</Copy>
-              {ai.data?.gemini && (
+              {ai.data?.available && (
                 <WritingDraftTools key={draftId ?? 'new'} promptId={lesson.publicId} draft={text} />
               )}
             </>
           ) : (
             <>
               <Recorder
+                key={draftId ?? 'new'}
+                disabled={action.busy}
+                onRecordingChange={setRecording}
                 onRecorded={(recording) => {
                   setAudio(recording);
                   setAudioId(undefined);
                 }}
               />
               {!!audioId && !audio && <Listen key={audioId} audioId={audioId} />}
+              <Copy>Bản ghi đã nộp sẽ được gửi tới giáo viên để nghe và chấm.</Copy>
+              {ai.data?.available && (
+                <>
+                  <Choice label="Chấm thử với AI khi nộp" selected={autoSpeakingFeedback}
+                    onPress={() => setAutoSpeakingFeedback((value) => !value)} />
+                  {autoSpeakingFeedback && <Copy>Bản ghi sẽ được gửi tới {ai.data.provider === 'openai' ? 'OpenAI' : 'Gemini'} để nhận góp ý tự động.</Copy>}
+                </>
+              )}
             </>
           )}
           <Button
             label="Lưu bản nháp"
             secondary
             loading={action.busy}
-            disabled={!draftId && !text.trim() && !audio && !audioId}
+            disabled={recording || (!draftId && !text.trim() && !audio && !audioId)}
             onPress={() => void action.run(() => save(false))}
           />
           <Button
             label="Nộp bài"
             loading={action.busy}
-            disabled={writing ? !text.trim() : !audio && !audioId}
+            disabled={recording || (writing ? !text.trim() : !audio && !audioId)}
             onPress={() => void action.run(() => save(true))}
           />
         </Section>
@@ -272,9 +321,11 @@ export function PracticeContent({
                   {new Date(item.updatedAt).toLocaleString('vi-VN')} ·{' '}
                   {item.state === 'DRAFT'
                     ? 'Bản nháp'
-                    : item.score == null
-                      ? 'Đã nộp, chờ chấm'
-                      : `${item.score}/100`}
+                    : writing || speaking
+                      ? item.writingReview || item.speakingReview
+                        ? `${(item.writingReview ?? item.speakingReview)?.score}/100 · Chính thức`
+                        : item.score != null && speaking ? `${item.score}/100 · AI · Chờ giáo viên chấm` : 'Chờ giáo viên chấm'
+                      : item.score == null ? 'Đã nộp, chờ chấm' : `${item.score}/100`}
                 </Copy>
                 <Button
                   secondary
@@ -306,11 +357,16 @@ export function PracticeContent({
             ))}
           {selected && selected.state !== 'DRAFT' && (
             <Panel>
+              {(writing || speaking) && (official
+                ? <OfficialWritingReview review={official} speaking={speaking} />
+                : <Copy>Bài đã vào hàng chờ chấm. Kết quả sẽ xuất hiện trong Hồ sơ → Kết quả {speaking ? 'Speaking' : 'Writing'}.</Copy>)}
               {!!selected.response.text && <Copy selectable>{selected.response.text}</Copy>}
               {!!selected.response.audioId && (
-                <Listen key={selected.id} audioId={selected.response.audioId} />
+                <Listen key={selected.id} audioId={selected.response.audioId}
+                  body={selected.response.transcript || transcript?.map((line) => line.text).join('\n')}
+                  transcript={transcript} feedbackCues={audioCues} />
               )}
-              {selected.response.audioId && ai.data?.gemini && (
+              {selected.response.audioId && ai.data?.available && (
                 <Button
                   label="Tạo transcript bản ghi"
                   secondary
@@ -333,45 +389,34 @@ export function PracticeContent({
                   }
                 />
               )}
-              {selected.response.segments?.map((line, i) => (
-                <Copy key={i}>
-                  {duration(line.startSec)} · {line.text}
-                </Copy>
-              ))}
-              {selected.state === 'SUBMITTED' &&
-                (ai.data?.gemini ? (
+              {generatingFeedback && speaking && <Copy>AI đang nghe và chấm bản ghi…</Copy>}
+              {selected.state === 'SUBMITTED' && !generatingFeedback &&
+                (ai.data?.available ? (
                   <Button
                     label="Chấm và nhận phản hồi AI"
                     loading={action.busy}
-                    onPress={() =>
-                      void action.run(async () => {
-                        const item = await api<Attempt>(`/study/attempts/${selected.id}/feedback`, {
-                          token: auth.token,
-                          method: 'POST',
-                          timeoutMs: 55_000,
-                        });
-                        setSelected(item);
-                        attempts.reload();
-                        if (!overview) setSection('history');
-                      })
-                    }
+                    onPress={() => void action.run(() => scoreAttempt(selected.id))}
                   />
-                ) : (
-                  <Copy>Máy chủ cần cấu hình Gemini để chấm bài.</Copy>
+                ) : !official && (
+                  <Copy>Máy chủ cần cấu hình dịch vụ AI để chấm bài.</Copy>
                 ))}
               {selected.feedback &&
                 ('details' in selected.feedback ? (
                   <Answers result={selected.feedback as AnswerResult} />
                 ) : (
-                  <FeedbackView feedback={selected.feedback} />
+                  <FeedbackView feedback={selected.feedback} showSegments={!selected.response.audioId} />
                 ))}
-              {writing && selected.state === 'COMPLETED' && ai.data?.gemini && (
+              {writing && selected.state === 'COMPLETED' && ai.data?.available && (
                 <>
                   <WritingResultTools key={selected.id} submissionId={selected.publicId} />
                   <WritingStudyAids key={selected.id + ':practice'} submissionId={selected.publicId} />
                 </>
               )}
             </Panel>
+          )}
+          {guided && section === 'result' && <Button label="Về lộ trình của tôi" icon="trail-sign-outline" onPress={() => router.replace('/study')} />}
+          {section === 'result' && selected && (
+            <Button secondary label="Xem tất cả lượt làm" onPress={() => setSection('history')} />
           )}
         </Section>
       )}
@@ -519,7 +564,7 @@ export function PracticeContent({
   );
 }
 
-function FeedbackView({ feedback }: { feedback: Feedback }) {
+function FeedbackView({ feedback, showSegments }: { feedback: Feedback; showSegments: boolean }) {
   return (
     <Section title={`Phản hồi AI · ${feedback.score}/100`}>
       {feedback.criteria.map((item, i) => (
@@ -542,7 +587,7 @@ function FeedbackView({ feedback }: { feedback: Feedback }) {
           {feedback.improvements.join('\n')}
         </Copy>
       )}
-      {feedback.segments.map((item, i) => (
+      {showSegments && feedback.segments.map((item, i) => (
         <Copy key={i}>
           {duration(item.second)} · {item.comment}
         </Copy>

@@ -169,7 +169,7 @@ export function DiscoveryRow({
       style={({ pressed }) => [
         s.row,
         plain && { borderWidth: 0, paddingHorizontal: 0, minHeight: 58 },
-        { borderColor: c.border, backgroundColor: pressed ? c.lavender : plain ? c.paper : c.white },
+        { borderColor: c.border, backgroundColor: pressed ? c.lavender : plain ? 'transparent' : c.white },
       ]}
     >
       {plain ? (
@@ -181,7 +181,7 @@ export function DiscoveryRow({
         {!!caption && <Text style={{ color: c.purpleDark, fontSize: 11, fontWeight: '700' }}>{caption}</Text>}
         <Text style={{ color: c.ink, fontFamily: heading, fontSize: 18, lineHeight: 22 }}>{title}</Text>
         {!!detail && (
-          <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, lineHeight: 17 }}>
+          <Text numberOfLines={2} style={{ color: c.muted, fontSize: 13, lineHeight: 18 }}>
             {detail}
           </Text>
         )}

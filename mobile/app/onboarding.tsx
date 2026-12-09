@@ -7,9 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../components/UI';
 import {
   ActionNotice,
-  Choices,
   Copy,
-  LearningScreen,
   Panel,
   Section,
   useAction,
@@ -29,7 +27,8 @@ const referralName = { friends: 'Bạn bè', school: 'Trường học', internet
 export default function Onboarding() {
   const auth = useAuth();
   const action = useAction();
-  const { page } = useLocalSearchParams<{ page?: string }>();
+  const { page, placed } = useLocalSearchParams<{ page?: string; placed?: string }>();
+  const hasPlacement = placed === '1';
   const [step, setStep] = useState(page === 'done' ? 7 : page && /^[1-7]$/.test(page) ? Number(page) - 1 : 0);
   const [nativeLang, setNativeLang] = useState(auth.user?.nativeLang ?? 'vi');
   const [goal, setGoal] = useState<(typeof goals)[number]>('study');
@@ -39,19 +38,28 @@ export default function Onboarding() {
   const [referral, setReferral] = useState<(typeof referrals)[number]>('other');
   const steps = [
     {
-      title: 'Your learning language',
+      title: 'Bắt đầu học tiếng Anh',
       options: (
         <>
-          <Panel>
-            <Copy>English ✓</Copy>
-          </Panel>
-          <Copy>Ngôn ngữ mẹ đẻ của bạn</Copy>
-          <SetupOptions
-            values={languages}
-            value={nativeLang}
-            label={(item) => languageName[item]}
-            onChange={setNativeLang}
-          />
+          {hasPlacement ? (
+            <Panel><Copy>Trình độ khởi đầu của bạn là {auth.user?.level}.</Copy></Panel>
+          ) : (
+            <Panel>
+              <Section title="Chưa biết trình độ của mình?">
+                <Copy>Thử sức ở bốn kỹ năng để tìm mốc bắt đầu. Nếu đã biết trình độ, nhấn Tiếp tục để tự chọn.</Copy>
+                <Button label="Làm bài kiểm tra đầu vào" icon="compass-outline"
+                  onPress={() => router.push('/placement?from=onboarding')} />
+              </Section>
+            </Panel>
+          )}
+          <Section title="Ngôn ngữ mẹ đẻ của bạn">
+            <SetupOptions
+              values={languages}
+              value={nativeLang}
+              label={(item) => languageName[item]}
+              onChange={setNativeLang}
+            />
+          </Section>
         </>
       ),
     },
@@ -62,8 +70,10 @@ export default function Onboarding() {
       ),
     },
     {
-      title: 'Trình độ tiếng Anh của bạn?',
-      options: <SetupOptions values={levels} value={level} onChange={setLevel} />,
+      title: hasPlacement ? 'Mức khởi đầu của bạn' : 'Trình độ tiếng Anh của bạn?',
+      options: hasPlacement
+        ? <Panel><Copy>Bài kiểm tra đã xếp bạn vào lộ trình {auth.user?.level}.</Copy></Panel>
+        : <SetupOptions values={levels} value={level} onChange={setLevel} />,
     },
     {
       title: 'Bạn thuộc nhóm tuổi nào?',
@@ -103,12 +113,12 @@ export default function Onboarding() {
       options: (
         <Panel>
           <Copy>
-            {languageName[nativeLang]} · Tiếng Anh {level}
+            {languageName[nativeLang]} · Tiếng Anh {hasPlacement ? auth.user?.level : level}
           </Copy>
           <Copy>
             {goalName[goal]} · {dailyMinutes} phút mỗi ngày
           </Copy>
-          <Copy>Bạn có thể khám phá các bài luyện theo bốn kỹ năng trong Study.</Copy>
+          <Copy>Vào mục Học tập để bắt đầu bài đầu tiên trong lộ trình.</Copy>
         </Panel>
       ),
     },
@@ -135,7 +145,7 @@ export default function Onboarding() {
           <Ionicons name="chevron-back" color="white" size={23} />
         </Pressable>
         <Text style={{ color: 'white', fontSize: 18, fontWeight: '600' }}>
-          {step < 7 ? `Complete ${step + 1}/7` : ''}
+          {step < 7 ? `Thiết lập ${step + 1}/7` : ''}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -143,7 +153,7 @@ export default function Onboarding() {
           onPress={() => router.replace('/home')}
           style={{ padding: 8 }}
         >
-          <Text style={{ color: 'white' }}>Skip</Text>
+          <Text style={{ color: 'white' }}>Để sau</Text>
         </Pressable>
       </View>
       <View style={{ flex: 1, backgroundColor: 'white' }}>
@@ -160,8 +170,8 @@ export default function Onboarding() {
           {step === 7 ? (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 }}>
               <Ionicons name="ribbon" size={120} color="#00AD9C" />
-              <Text style={{ fontSize: 26, fontWeight: '700', color: '#202244' }}>Congratulations</Text>
-              <Copy>Your English learning profile is ready.</Copy>
+              <Text style={{ fontSize: 26, fontWeight: '700', color: '#202244' }}>Sẵn sàng học rồi!</Text>
+              <Copy>Lộ trình tiếng Anh của bạn đã sẵn sàng.</Copy>
             </View>
           ) : (
             <>
@@ -202,7 +212,7 @@ export default function Onboarding() {
                     method: 'PUT',
                     body: {
                       nativeLang,
-                      level,
+                      ...(hasPlacement ? {} : { level }),
                       preferences: {
                         goal,
                         ageGroup,

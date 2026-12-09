@@ -300,7 +300,7 @@ export function Pending({
 
 export function useFocusedData<T>(path: string | null) {
   const { token } = useAuth();
-  const [result, setResult] = useState<{ path: string; data: T }>();
+  const [result, setResult] = useState<{ path: string; token: string; data: T }>();
   const [loading, setLoading] = useState(Boolean(path));
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
@@ -312,7 +312,7 @@ export function useFocusedData<T>(path: string | null) {
       setError('');
       api<T>(path, { token, signal: controller.signal })
         .then((value) => {
-          if (!controller.signal.aborted) setResult({ path, data: value });
+          if (!controller.signal.aborted) setResult({ path, token, data: value });
         })
         .catch((e) => {
           if (!controller.signal.aborted) {
@@ -327,7 +327,7 @@ export function useFocusedData<T>(path: string | null) {
     }, [token, path, version]),
   );
   return {
-    data: result?.path === path ? result.data : undefined,
+    data: result?.path === path && result.token === token ? result.data : undefined,
     loading,
     error,
     reload: () => setVersion((v) => v + 1),

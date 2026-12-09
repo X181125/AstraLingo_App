@@ -29,7 +29,7 @@ export function LessonLibrary({ initialSkill, mine = false }: { initialSkill?: S
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const lessons = useFocusedData<Page<StudyLesson>>(
-    `/study/lessons?view=${view}&page=${page}&q=${encodeURIComponent(query)}${skill === 'all' ? '' : `&skill=${skill}`}`,
+    `/study/lessons?forLevel=me&view=${view}&page=${page}&q=${encodeURIComponent(query)}${skill === 'all' ? '' : `&skill=${skill}`}`,
   );
 
   const name = initialSkill

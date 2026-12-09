@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import { Text } from '@/components/typography';
 import { useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,10 @@ import { StudyProgress } from '../../../components/StudyProgress';
 import { Copy, LearningScreen, Panel, Section, useLearningColors } from '../../../components/Learning';
 import { DiscoveryRow, type IconName } from '../../../components/DiscoveryUI';
 import { languageName } from '../../../src/learning';
+
+const localHost = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hostname : '';
+const adminPortalUrl = process.env.EXPO_PUBLIC_ADMIN_URL?.trim()
+  || (['localhost', '127.0.0.1', '[::1]'].includes(localHost) ? 'http://' + localHost + ':18089/' : '');
 
 export default function Profile() {
   const c = useLearningColors();
@@ -77,6 +81,23 @@ export default function Profile() {
           color={c.ink}
         />
       </View>
+      <StudyProgress />
+      <DiscoveryRow icon="compass-outline" title="Kiểm tra đầu vào"
+        detail="Xem mức khởi đầu và kết quả từng kỹ năng" onPress={() => router.push('/placement')} />
+      <Section title="Kết quả bài nộp">
+        {auth.user?.role === 'ADMIN' && (
+          <DiscoveryRow icon="clipboard-outline" title={adminPortalUrl ? 'Cổng quản trị' : 'Chấm bài Writing'}
+            detail={adminPortalUrl ? 'Xem hồ sơ học viên, bài viết và bản ghi' : 'Xem bài nộp và gửi kết quả'}
+            onPress={() => {
+              if (!adminPortalUrl) return router.push('/admin/writing');
+              void Linking.openURL(adminPortalUrl).catch(() => setError('Không mở được cổng quản trị.'));
+            }} />
+        )}
+        <DiscoveryRow icon="mail-open-outline" title="Kết quả Writing"
+          detail="Điểm và góp ý từ quản trị" onPress={() => router.push('/writing-results')} />
+        <DiscoveryRow icon="mic-outline" title="Kết quả Speaking"
+          detail="Điểm và góp ý từ giáo viên" onPress={() => router.push('/speaking-results')} />
+      </Section>
       <Section title="Account settings">
         <DiscoveryRow
           plain
@@ -117,7 +138,6 @@ export default function Profile() {
         />
         <Button label="Đăng xuất" secondary onPress={auth.logout} />
       </Section>
-      <StudyProgress />
       <Section title={`Khóa học trong lộ trình (${courses.length})`}>
         {loading ? (
           <ActivityIndicator color={c.purple} />

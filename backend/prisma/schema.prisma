@@ -7,10 +7,17 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  LEARNER
+  ADMIN
+}
+
 model User {
+  placement    PlacementResult?
   examAttempts ExamAttempt[]
   id           String   @id @default(cuid())
   email        String   @unique
+  role         UserRole @default(LEARNER)
   name         String
   passwordHash String
   avatarUrl    String?
@@ -38,6 +45,7 @@ model User {
   quizzes      QuizAttempt[]
   assessmentRuns AssessmentRun[]
   aiRequests   AiRequest[]
+  teacherReviews TeacherReview[]
 }
 
 model PasswordReset {
@@ -132,6 +140,8 @@ model Enrollment {
 }
 
 model StudyAttempt {
+  placementWriting  PlacementResult? @relation("PlacementWriting")
+  placementSpeaking PlacementResult? @relation("PlacementSpeaking")
   clips SpeechClip[]
   segments SpeechSegment[]
   publicId Int @unique @default(autoincrement())
@@ -149,7 +159,52 @@ model StudyAttempt {
   score     Int?
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
+  teacherReview TeacherReview?
+  adminAiReview AdminAiReview?
   @@index([userId, lessonId, updatedAt])
+  @@index([mode, submittedAt, id])
+}
+
+model AdminAiReview {
+  attemptId String       @id
+  attempt   StudyAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  feedback  Json?
+  transcript Json?
+}
+
+model TeacherReview {
+  placementBand String?
+  attemptId     String       @id
+  attempt       StudyAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  reviewerId    String?
+  reviewer      User?        @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+  score         Int
+  comment       String
+  criteria      Json
+  suggestedText String?
+  revision      Int          @default(1)
+  publishedAt   DateTime?
+  updatedAt     DateTime     @updatedAt
+
+  @@index([reviewerId])
+  @@index([publishedAt, attemptId])
+  @@map("WritingReview")
+}
+
+model PlacementResult {
+  userId            String @id
+  user              User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version           String
+  answers           Json
+  reading           String
+  listening         String
+  level             String
+  active            Boolean @default(true)
+  writingAttemptId  String @unique
+  writingAttempt    StudyAttempt @relation("PlacementWriting", fields: [writingAttemptId], references: [id], onDelete: Cascade)
+  speakingAttemptId String? @unique
+  speakingAttempt   StudyAttempt? @relation("PlacementSpeaking", fields: [speakingAttemptId], references: [id], onDelete: SetNull)
+  createdAt         DateTime @default(now())
 }
 
 model Annotation {
