@@ -25,7 +25,7 @@ export default function Settings() {
   const remove = useAction();
   const [name, setName] = useState(auth.user?.name ?? '');
   const [nativeLang, setNativeLang] = useState(auth.user?.nativeLang ?? 'vi');
-  const [level, setLevel] = useState(auth.user?.level ?? 'A1');
+  const [chosenLevel, setChosenLevel] = useState<string>();
   const [appearance, setAppearance] = useState<(typeof appearances)[number]>(
     auth.user?.preferences?.appearance ?? 'light',
   );
@@ -64,7 +64,7 @@ export default function Settings() {
                 onChange={setNativeLang}
               />
               <Copy>Trình độ tiếng Anh</Copy>
-              <Choices values={levels} value={level} onChange={setLevel} />
+              <Choices values={levels} value={chosenLevel ?? auth.user?.level ?? 'A1'} onChange={setChosenLevel} />
               <Copy>Thời gian học mỗi ngày</Copy>
               <Choices
                 values={[5, 10, 15, 20, 30]}
@@ -95,9 +95,10 @@ export default function Settings() {
                 const user = await api<User>('/account/profile', {
                   token: auth.token,
                   method: 'PATCH',
-                  body: { name, nativeLang, level, appearance, dailyMinutes: minutes },
+                  body: { name, nativeLang, ...(chosenLevel && { level: chosenLevel, confirmLevel: true }), appearance, dailyMinutes: minutes },
                 });
                 auth.updateUser(user);
+                setChosenLevel(undefined);
                 update.setSuccess('Đã lưu hồ sơ.');
               })
             }

@@ -1,3 +1,4 @@
+import { lessonAtLevel } from './course-discovery.js';
 import { trackAi } from './ai-audit.js';
 import { bankQuestions } from './question-bank.js';
 import { Router, type RequestHandler } from 'express';
@@ -374,6 +375,7 @@ export function assessmentRoutes(db: PrismaClient, config: Config, auth: Request
               status: 'PUBLISHED',
               course: { language: 'en' },
               id: { not: run.assessment.lessonId },
+              AND: [lessonAtLevel(res.locals.user.level)],
               OR: [{ ownerId: null }, { isPublic: true }],
             },
             take: 3,

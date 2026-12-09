@@ -13,6 +13,7 @@ enum UserRole {
 }
 
 model User {
+  placement    PlacementResult?
   examAttempts ExamAttempt[]
   id           String   @id @default(cuid())
   email        String   @unique
@@ -139,6 +140,8 @@ model Enrollment {
 }
 
 model StudyAttempt {
+  placementWriting  PlacementResult? @relation("PlacementWriting")
+  placementSpeaking PlacementResult? @relation("PlacementSpeaking")
   clips SpeechClip[]
   segments SpeechSegment[]
   publicId Int @unique @default(autoincrement())
@@ -170,6 +173,7 @@ model AdminAiReview {
 }
 
 model TeacherReview {
+  placementBand String?
   attemptId     String       @id
   attempt       StudyAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   reviewerId    String?
@@ -185,6 +189,22 @@ model TeacherReview {
   @@index([reviewerId])
   @@index([publishedAt, attemptId])
   @@map("WritingReview")
+}
+
+model PlacementResult {
+  userId            String @id
+  user              User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version           String
+  answers           Json
+  reading           String
+  listening         String
+  level             String
+  active            Boolean @default(true)
+  writingAttemptId  String @unique
+  writingAttempt    StudyAttempt @relation("PlacementWriting", fields: [writingAttemptId], references: [id], onDelete: Cascade)
+  speakingAttemptId String? @unique
+  speakingAttempt   StudyAttempt? @relation("PlacementSpeaking", fields: [speakingAttemptId], references: [id], onDelete: SetNull)
+  createdAt         DateTime @default(now())
 }
 
 model Annotation {

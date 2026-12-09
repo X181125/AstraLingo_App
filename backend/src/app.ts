@@ -1,3 +1,6 @@
+import { courseDiscovery } from './course-discovery.js';
+import { placementRoutes } from './placement.js';
+import { journeyRoutes } from './journey.js';
 import { openApiDocument } from './openapi.js';
 import { questionBank } from './question-bank.js';
 import { speechReviewRoutes } from './speech-review.js';
@@ -86,6 +89,9 @@ export function createApp(db: PrismaClient, config: Config, sendReset: SendReset
     next();
   }
 
+  app.use('/api', courseDiscovery(db, authenticated));
+  app.use('/api/placement', placementRoutes(db, authenticated));
+  app.use('/api', journeyRoutes(db, authenticated));
   app.use('/api', tutorRoutes(db, config, authenticated, mediaLimit));
   app.use('/api/writing/results', learnerReviewResults(db, authenticated, 'WRITING'));
   app.use('/api/speaking/results', learnerReviewResults(db, authenticated, 'SPEAKING'));
@@ -185,24 +191,6 @@ export function createApp(db: PrismaClient, config: Config, sendReset: SendReset
     });
     if (!claimed) throw invalidCode;
     ok(res, { message: 'Đã đổi mật khẩu. Bạn có thể đăng nhập lại.' });
-  });
-  app.get('/api/categories', async (_req, res) => {
-    ok(res, await db.category.findMany({ orderBy: { order: 'asc' }, include: { _count: { select: { courses: { where: { language: 'en' } } } } } }));
-  });
-  app.get('/api/courses', async (req, res) => {
-    const q = z.object({ q: z.string().trim().max(100).default(''), category: z.string().max(30).optional(),
-      level: z.enum(['A1', 'A2', 'B1', 'B2']).optional(), language: z.literal('en').optional(),
-      page: z.coerce.number().int().min(1).max(10000).default(1), limit: z.coerce.number().int().min(1).max(50).default(12) }).parse(req.query);
-    const where: Prisma.CourseWhereInput = {
-      language: 'en',
-      ...(q.category ? { categoryId: q.category } : {}), ...(q.level ? { level: q.level } : {}), ...(q.language ? { language: q.language } : {}),
-      ...(q.q ? { OR: [{ title: { contains: q.q, mode: 'insensitive' } }, { description: { contains: q.q, mode: 'insensitive' } }] } : {}),
-    };
-    const [items, total] = await Promise.all([
-      db.course.findMany({ where, include: { category: true }, orderBy: [{ featured: 'desc' }, { id: 'asc' }], skip: (q.page - 1) * q.limit, take: q.limit }),
-      db.course.count({ where }),
-    ]);
-    ok(res, { items, total, page: q.page, hasMore: q.page * q.limit < total });
   });
   app.get('/api/courses/:id', async (req, res) => {
     const course = await db.course.findUnique({ where: { id: String(req.params.id) }, include: { category: true, lessons: {

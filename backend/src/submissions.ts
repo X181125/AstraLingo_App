@@ -1,3 +1,4 @@
+import { lessonAtLevel } from './course-discovery.js';
 import { trackAi } from './ai-audit.js';
 import { ContentType, Prisma, type PrismaClient } from '@prisma/client';
 import { Router, type RequestHandler } from 'express';
@@ -90,7 +91,7 @@ export function submissionRoutes(db: PrismaClient, config: Config, auth: Request
     router.get(prompts + '/related', auth, async (req, res) => {
       const base = await prompt(req.params.id, res.locals.user.id);
       const rows = await db.contentItem.findMany({
-        where: { ...visible(res.locals.user.id), id: { not: base.id } },
+        where: { ...visible(res.locals.user.id), id: { not: base.id }, AND: [lessonAtLevel(res.locals.user.level)] },
         orderBy: { order: 'asc' },
         take: numeric.max(50).default(6).parse(req.query.limit),
       });

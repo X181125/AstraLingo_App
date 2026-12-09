@@ -17,14 +17,22 @@ docker compose up --build -d --wait
 
 Mở [AstraLingo trên máy](http://localhost:8080), đăng ký rồi chọn mục tiêu hoặc bấm **Để sau**. Compose tự tạo database, chạy migration và nạp khóa học, bài luyện. Mật khẩu PostgreSQL và khóa phiên được tạo riêng cho mỗi bản cài. Để đổi cổng web, sửa `WEB_PORT` và `CORS_ORIGINS` trong `.env` trước khi chạy Compose. Dữ liệu nằm trong volume PostgreSQL và được giữ khi khởi động lại.
 
+## Trình độ và lộ trình
+
+Ngay sau đăng ký, học viên có thể tự chọn trình độ hoặc chọn **Làm bài kiểm tra đầu vào**. Người đã có tài khoản mở bài đầu vào và xem kết quả từ Hồ sơ. Bài gồm 24 câu đọc và nghe, một bài viết và một bản ghi. Có thể gửi phần Nói sau. Lần nộp lại do lỗi mạng dùng kết quả của lần đã lưu.
+
+Mỗi kỹ năng Đọc và Nghe có ba câu ở mỗi bậc A1–B2. Cần đúng ít nhất hai câu ở từng bậc liên tiếp. Học viên chưa đạt phần A1 bắt đầu từ A1. Giáo viên chọn bậc cho từng bài Nói và Viết khi công bố nhận xét. Mức thấp nhất trong những kỹ năng đã có kết quả quyết định điểm bắt đầu. Học viên luôn xem được kết quả từng kỹ năng. Nếu đã tự đổi mức hoặc lên cấp, lần giáo viên trả bài sau chỉ cập nhật phiếu đầu vào.
+
+Home và Học tập hiển thị lộ trình của cấp hiện tại. Mỗi cấp A1–C2 có hai chặng, mỗi chặng đủ Đọc, Nghe, Nói và Viết. Đạt ít nhất 70/100 ở cả bốn bài sẽ mở chặng tiếp theo. Đọc và Nghe chấm ngay. Nói và Viết dùng điểm giáo viên đã công bố. Sau chặng cuối, học viên chủ động mở cấp kế tiếp. Điểm đầu vào và mốc 70 là quy ước hướng dẫn học nội bộ.
+
 ## Các luồng học
 
 | Màn hình | Có thể làm gì |
 |---|---|
 | Tài khoản | Đăng ký, đăng nhập, đổi mật khẩu bằng mã email, khôi phục và làm mới phiên. Thiết lập mục tiêu, trình độ, giao diện và thời lượng học. |
-| Home | Tìm khóa học hoặc bài luyện, lọc khóa học theo kỹ năng và trình độ, xem chi tiết rồi ghi danh. Mục Top Mentor dùng nhân vật minh họa để dẫn tới khóa học theo kỹ năng. |
-| Học tập | Khám phá bài công khai, tạo và sửa bài cá nhân, soạn câu hỏi, xuất bản, sao chép và báo cáo. Tác giả có thể tạo nhiều bộ câu hỏi đọc/nghe, chọn bộ đang dùng và giữ lịch sử riêng cho từng lượt. |
-| Reading và Listening | Đọc đoạn văn hoặc nghe audio, mở transcript, nghe chậm, đánh dấu, lưu từ, trả lời câu hỏi và xem giải thích. Có gợi ý bài nghe theo khóa và trình độ. Năm bài nghe mẫu có sẵn audio và mốc thời gian. Bài tự soạn chỉ có transcript có thể dùng giọng đọc trên thiết bị. |
+| Home | Vào bài tiếp theo, xem số bài đã đạt và tìm khóa học hoặc bài luyện cùng trình độ. |
+| Học tập | Theo dõi chặng hiện tại và điều kiện mở chặng tiếp theo. Mục Công cụ luyện tập cho phép khám phá bài công khai, tạo và sửa bài cá nhân, soạn câu hỏi, xuất bản, sao chép và báo cáo. Tác giả có thể tạo nhiều bộ câu hỏi đọc/nghe, chọn bộ đang dùng và giữ lịch sử riêng cho từng lượt. |
+| Reading và Listening | Đọc đoạn văn hoặc nghe audio, mở transcript, nghe chậm, đánh dấu, lưu từ, trả lời câu hỏi và xem giải thích. Có gợi ý bài nghe theo khóa và trình độ. Bài nghe trong lộ trình có audio và transcript với mốc thời gian. Bài tự soạn chỉ có transcript có thể dùng giọng đọc trên thiết bị. |
 | Speaking và Writing | Ghi và nghe lại bài nói theo mốc nhận xét, soạn bài viết, lưu nháp, nộp bài và xem lịch sử. Quản trị chấm và gửi kết quả Writing vào hồ sơ học viên. Bật dịch vụ AI để chuẩn bị bài viết, góp ý bản nháp, phân tích và sinh bài luyện hoặc thẻ từ bài viết. |
 | Online Exam | Tám đề luyện SAT Reading and Writing số 4–11, mỗi đề 66 câu và hai module. Làm bài theo đồng hồ, lưu lựa chọn và xem số câu đúng cùng lịch sử. Điểm hiển thị là điểm thô. Mở đề gốc của College Board cần mạng. |
 | Mini Quiz | Chọn chủ đề để bắt đầu, trả lời, nộp và xem điểm. Bộ câu hỏi và audio dự phòng đi cùng repo để dùng khi nhà cung cấp tạm ngừng. |
