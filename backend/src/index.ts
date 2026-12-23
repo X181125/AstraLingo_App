@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
-import { createMailer } from './mail.js';
+import { createMailer } from './account/mail.js';
 
 const config = readConfig();
 const db = new PrismaClient();

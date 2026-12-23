@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { readConfig } from '../src/config.js';
-import { createMailer } from '../src/mail.js';
+import { createMailer } from '../src/account/mail.js';
 import { seed } from '../prisma/seed-data.js';
 
 if (process.env.NODE_ENV === 'production') throw new Error('dev:local is only for local development.');

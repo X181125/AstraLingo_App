@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import type { PrismaClient } from '@prisma/client';
 import type { Express } from 'express';
 import request from 'supertest';
-import { scorePlacement } from '../src/placement-bank.js';
+import { scorePlacement } from '../src/progress/placement-bank.js';
 
 const keyBySection = [
   [1, 0, 2], [0, 2, 1], [2, 1, 0], [1, 2, 0],

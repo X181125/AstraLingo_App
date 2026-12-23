@@ -1,5 +1,5 @@
 // Each unit is one situation explored through four tasks. IDs are permanent because attempts refer to them.
-import { cefrLevels } from '../src/learner-level.js';
+import { cefrLevels } from '../src/progress/learner-level.js';
 export const journeyLevels = cefrLevels;
 export type JourneyLevel = typeof journeyLevels[number];
 type Check = [prompt: string, options: [string, string, string], answer: number, explanation: string];

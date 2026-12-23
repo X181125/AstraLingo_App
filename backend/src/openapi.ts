@@ -1,5 +1,5 @@
-import { cefrLevels } from './learner-level.js';
-import { placementBands } from './placement-bank.js';
+import { cefrLevels } from './progress/learner-level.js';
+import { placementBands } from './progress/placement-bank.js';
 
 type Schema = Record<string, unknown>;
 type Method = 'get' | 'post' | 'put' | 'patch';

@@ -5,7 +5,7 @@ build/
 
 # Local configuration
 local.properties
-
+.claude
 # Android Studio / IntelliJ
 .idea/
 *.iml

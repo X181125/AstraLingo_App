@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApiClient, ApiError } from '../src/api-client';
+import { createApiClient, ApiError } from '../src/core/api-client';
 test('HTML proxy errors retain status and successful HTML is rejected', async () => {
   const original = globalThis.fetch;
   try {

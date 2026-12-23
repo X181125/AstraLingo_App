@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
-import { useAuth } from '@/src/auth';
+import { useAuth } from '@/core/auth';
 export default function SetupComplete() {
   const { user, loading } = useAuth();
   if (loading) return null;

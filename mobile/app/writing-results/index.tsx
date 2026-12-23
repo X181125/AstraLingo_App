@@ -1,4 +1,4 @@
-import { TeacherResults } from '@/components/TeacherResults';
+import { TeacherResults } from '@/features/reviews/TeacherResults';
 
 export default function WritingResults() {
   return <TeacherResults skill="Writing" />;

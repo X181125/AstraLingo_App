@@ -2,11 +2,11 @@ import React from 'react';
 import { Redirect, Tabs } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '../../src/auth';
-import { Button, Notice } from '../../components/UI';
-import { useLearningColors } from '../../components/Learning';
-import type { IconName } from '../../components/DiscoveryUI';
-import { heading } from '../../src/theme';
+import { useAuth } from '@/core/auth';
+import { Button, Notice } from '@/ui/UI';
+import { useLearningColors } from '@/ui/Learning';
+import type { IconName } from '@/ui/DiscoveryUI';
+import { heading } from '@/ui/theme';
 
 const tabs = [
   { name: 'home', title: 'Home', selected: 'home', icon: 'home-outline' },

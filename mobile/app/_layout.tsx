@@ -8,8 +8,8 @@ import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AuthProvider } from '../src/auth';
-import { colors, fonts, useAppColors, vietnameseFonts } from '../src/theme';
+import { AuthProvider } from '@/core/auth';
+import { colors, fonts, useAppColors, vietnameseFonts } from '@/ui/theme';
 
 function AppStack() {
   const theme = useAppColors();

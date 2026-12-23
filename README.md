@@ -4,6 +4,25 @@
 
 Giao diện dùng Fredoka làm font nhận diện. Văn bản có ký tự tiếng Việt mà Fredoka thiếu và các ô nhập liệu dùng Nunito cùng độ đậm để dấu hiển thị đồng nhất trên web và điện thoại.
 
+## Tìm mã nguồn
+
+Ứng dụng học tiếng Anh nằm trong [mobile/](mobile/). **Để chạy ứng dụng bằng Android Studio, mở `mobile/android/`** sau khi tạo dự án native [theo hướng dẫn bên dưới](#android-studio). Thư mục [app/](app/) ở gốc là mô-đun Gradle mẫu riêng, không có Activity khởi chạy AstraLingo.
+
+| Thư mục | Nội dung |
+|---|---|
+| [mobile/app/](mobile/app/) | Cây điều hướng Expo Router: layout, tab, đường dẫn động và chuyển hướng. Tên tệp quyết định đường dẫn màn hình. |
+| [mobile/src/features/](mobile/src/features/) | Màn hình, thành phần và hàm dành riêng cho từng tính năng. Ví dụ: [route đăng nhập](mobile/app/login.tsx) mở [LoginScreen](mobile/src/features/auth/LoginScreen.tsx). |
+| [mobile/src/core/](mobile/src/core/) | API, phiên đăng nhập và xử lý âm thanh dùng chung. |
+| [mobile/src/models/](mobile/src/models/) · [mobile/src/ui/](mobile/src/ui/) | Kiểu dữ liệu, quy ước học tập và các thành phần giao diện dùng chung. |
+| [backend/src/](backend/src/) | [index.ts](backend/src/index.ts) khởi động API; [app.ts](backend/src/app.ts) đăng ký middleware và các nhóm route. Lộ trình và đầu vào ở [progress/](backend/src/progress/), bài luyện ở [study/](backend/src/study/), chấm bài ở [admin/](backend/src/admin/). |
+| [backend/prisma/](backend/prisma/) · [backend/resources/](backend/resources/) | Schema, migration, dữ liệu khởi tạo, từ điển và bài nghe. |
+| [admin-portal/](admin-portal/) | Cổng web riêng của giáo viên và quản trị viên. |
+| [mobile/test/](mobile/test/) · [backend/test/](backend/test/) · [scripts/](scripts/) | Kiểm thử, thiết lập và các lệnh chạy cục bộ. |
+
+Trong ứng dụng, `@/` trỏ đến `mobile/src/`. Khi thêm màn hình, đặt phần triển khai trong `features/<tính năng>/` rồi export từ tệp route tương ứng. Các tính năng dùng lại mã trong `src/`, không import ngược từ `app/`.
+
+**Ví dụ: tìm logic mở chặng học.** [HomeScreen](mobile/src/features/courses/HomeScreen.tsx) và [StudyScreen](mobile/src/features/journey/StudyScreen.tsx) cùng lấy lộ trình qua [useJourney](mobile/src/features/journey/useJourney.ts). API `GET /api/journey` tính trạng thái từng bài và điều kiện lên cấp trong [progress/journey.ts](backend/src/progress/journey.ts). Các tình huống kiểm thử nằm ở [test/journey.ts](backend/test/journey.ts).
+
 ## Chạy từ bản clone mới
 
 Cần Git, Node.js 22.12+ và Docker Desktop hoặc Docker Engine có Compose.
@@ -106,7 +125,15 @@ npm run setup
 npm run dev
 ```
 
-Trên Windows có thể dùng `npm.cmd`. Chạy Expo Go tương thích SDK 54 hoặc development build trên điện thoại cùng mạng với máy chạy API. Nếu cần, đặt `EXPO_PUBLIC_API_URL=http://<IP-LAN>:4000/api` trong `mobile/.env`. [Hướng dẫn Docker](DOCKER.md) · [Phân phối Android qua Firebase](FIREBASE-MOBILE.md).
+Trên Windows có thể dùng `npm.cmd`. Chạy Expo Go tương thích SDK 54 hoặc development build trên điện thoại cùng mạng với máy chạy API. Nếu cần, đặt `EXPO_PUBLIC_API_URL=http://<IP-LAN>:4000/api` trong `mobile/.env`. [Hướng dẫn Docker](docs/DOCKER.md) · [Phân phối Android qua Firebase](docs/FIREBASE-MOBILE.md).
+
+### Android Studio
+
+1. Sau `npm run setup`, nếu chưa có `mobile/android/`, chạy `npx expo prebuild --platform android --no-install` **trong thư mục `mobile/`**. Expo dùng [cấu hình ứng dụng](mobile/app.json) để tạo dự án Android với package `com.astralingo.app`. Expo cũng có thể cập nhật các script trong [mobile/package.json](mobile/package.json); kiểm tra phần thay đổi nếu bạn muốn giữ lệnh chạy Expo Go.
+2. Trong Android Studio, chọn **File → Open → `mobile/android/`** và đồng bộ Gradle. Với Expo SDK 54, dùng JDK 17 và Android SDK 36. Nếu dùng Android Emulator, đặt `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api` trong `mobile/.env` để gọi API trên máy phát triển.
+3. Chạy `npm run dev` tại thư mục gốc để khởi động API và Metro. Chọn máy ảo hoặc thiết bị, rồi chạy cấu hình **app** của dự án vừa mở.
+
+`mobile/android/` là thư mục được sinh cục bộ và không lưu trong Git. Chỉnh mã TypeScript ở [mobile/src/](mobile/src/), không chép nó vào `app/src/main/` của dự án Gradle mẫu. Với Expo Go, không cần bước tạo dự án native.
 
 ### Kiểm thử
 
