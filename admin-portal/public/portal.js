@@ -11,6 +11,8 @@ let refreshing;
 let navigation;
 let mediaUrl;
 let playingAudio;
+let activeReview;
+let signingOut = false;
 
 function h(tag, attributes, ...children) {
   const element = document.createElement(tag);
@@ -34,17 +36,23 @@ async function api(path, { method = 'GET', body, signal, binary = false } = {}, 
   const response = await fetch('/portal-api' + path, {
     method, signal,
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  }).catch((error) => {
+    if (signal?.aborted) throw error;
+    throw new RequestError(0, 'Không kết nối được máy chủ. Kiểm tra kết nối mạng rồi thử lại.');
   });
-  if (response.status === 401 && retry && !path.startsWith('/session/')) {
+  if (response.ok && binary) return response.blob();
+  const payload = await response.json().catch(() => null);
+  if (response.status === 401 && retry && !signingOut && !signal?.aborted && !path.startsWith('/session/')) {
     if (!refreshing) {
       refreshing = api('/session/refresh', { method: 'POST' }, false).finally(() => { refreshing = undefined; });
     }
-    await refreshing;
+    const session = await refreshing;
+    if (path === '/session') return session;
     return api(path, { method, body, signal, binary }, false);
   }
-  if (response.ok && binary) return response.blob();
-  const payload = await response.json();
-  if (!response.ok) throw new RequestError(response.status, payload.error?.message ?? 'Yêu cầu chưa thành công.');
+  if (!response.ok || payload?.data == null) {
+    throw new RequestError(response.status, payload?.error?.message ?? 'Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.');
+  }
   return payload.data;
 }
 
@@ -55,18 +63,25 @@ const section = (title, ...children) => h('section', { class: 'card stack compac
 const messageBox = () => h('p', { class: 'notice', role: 'status' });
 function message(box, text, error = false) {
   box.classList.toggle('error', error);
+  box.setAttribute('role', error ? 'alert' : 'status');
   box.textContent = text;
 }
 async function action(control, box, fn) {
   if (control.disabled) return;
+  const hadFocus = document.activeElement === control;
   control.disabled = true;
+  control.setAttribute('aria-busy', 'true');
   message(box, '');
   try { await fn(); }
   catch (error) {
-    if (error.name === 'AbortError') return;
-    if (error.status === 401) { abandonPage(); showLogin('Phiên đã hết hạn. Bạn hãy đăng nhập lại.'); }
+    if (error.name === 'AbortError' || !box.isConnected) return;
+    if (error.status === 401 && account) { abandonPage(); showLogin('Phiên đã hết hạn. Bạn hãy đăng nhập lại.'); }
     else message(box, error.message, true);
-  } finally { control.disabled = false; }
+  } finally {
+    control.disabled = false;
+    control.removeAttribute('aria-busy');
+    if (hadFocus && control.isConnected && document.activeElement === document.body) control.focus();
+  }
 }
 function input(name, label, attrs = {}) {
   const control = h('input', { name, ...attrs });
@@ -90,7 +105,13 @@ function showLogin(note = '') {
   const form = h('form', { class: 'card stack', onsubmit: (event) => {
     event.preventDefault();
     void action(submit, box, async () => {
-      account = await api('/session/login', { method: 'POST', body: { email: email.control.value, password: password.control.value } });
+      email.control.readOnly = password.control.readOnly = true;
+      try {
+        account = await api('/session/login', { method: 'POST', body: { email: email.control.value.trim(), password: password.control.value } });
+      } finally {
+        email.control.readOnly = password.control.readOnly = false;
+        if (!account) password.control.select();
+      }
       await renderRoute();
     });
   } }, h('h2', null, 'Đăng nhập quản trị'), email.field, password.field, submit, box);
@@ -102,7 +123,12 @@ function showLogin(note = '') {
   ));
 }
 
+function allowNavigation() {
+  if (signingOut || activeReview?.saving) return false;
+  return !activeReview?.changed() || window.confirm('Phiếu chấm có thay đổi chưa lưu. Bỏ thay đổi và rời trang?');
+}
 function abandonPage() {
+  activeReview = undefined;
   navigation?.abort();
   playingAudio?.pause();
   playingAudio = undefined;
@@ -112,9 +138,19 @@ function abandonPage() {
 function layout(content, queue) {
   const box = messageBox();
   const signOut = button('Đăng xuất', () => void action(signOut, box, async () => {
-    await api('/session/logout', { method: 'POST' });
-    abandonPage();
-    showLogin();
+    if (!allowNavigation()) return;
+    signingOut = true;
+    content.inert = true;
+    try {
+      await refreshing?.catch(() => undefined);
+      await api('/session/logout', { method: 'POST' });
+      abandonPage();
+      history.replaceState(null, '', location.pathname);
+      showLogin();
+    } finally {
+      signingOut = false;
+      content.inert = false;
+    }
   }), true);
   app.replaceChildren(h('div', { class: 'portal' },
     h('aside', { class: 'sidebar' }, brand(),
@@ -139,7 +175,10 @@ function pager(page, hasMore, href) {
     (page > 1 || hasMore) && h('span', { class: 'muted' }, 'Trang ' + page),
     hasMore && link('Trang sau', href(page + 1), { class: 'button secondary' }));
 }
-const studentLink = (id, skill = '') => '#learners/' + encode(id) + (skill ? '?skill=' + skill : '');
+function studentLink(id, skill, list, page) {
+  const query = params({ skill, list, page });
+  return '#learners/' + encode(id) + (query ? '?' + query : '');
+}
 const grade = (score) => score == null ? 'Chưa có điểm' : score + '/100';
 const tag = (label, reviewed = false) => h('span', { class: 'pill' + (reviewed ? ' reviewed' : '') }, label);
 
@@ -157,9 +196,11 @@ async function learners(main, search, signal) {
     event.preventDefault();
     const next = '#learners?' + params({ q: text.control.value.trim(), skill: filter.value });
     if (location.hash !== next) location.hash = next;
+    else void renderRoute();
   } }, text.field, h('label', null, 'Kỹ năng', filter), h('button', { type: 'submit' }, 'Tìm kiếm'));
+  const listQuery = params({ q, skill, page: page > 1 ? page : undefined });
   const rows = result.items.map((student) => h('tr', null,
-    h('td', null, link(student.name, studentLink(student.id)), h('small', null, student.email)),
+    h('td', null, link(student.name, studentLink(student.id, skill, listQuery)), h('small', null, student.email)),
     h('td', null, student.level), h('td', null, student.writingCount), h('td', null, student.speakingCount)));
   const list = rows.length ? h('div', { class: 'table-wrap' }, h('table', null,
     h('thead', null, h('tr', null, ['Học viên', 'Trình độ', 'Bài viết', 'Bài nói'].map((item) => h('th', { scope: 'col' }, item)))),
@@ -171,6 +212,8 @@ async function learners(main, search, signal) {
 async function student(main, id, search, signal) {
   const page = pageNumber(search);
   const skill = search.get('skill') === 'SPEAKING' ? 'SPEAKING' : 'WRITING';
+  const list = search.get('list') ?? '';
+  const fromStudent = params({ list, page: page > 1 ? page : undefined });
   const result = await api('/admin/learners/' + encode(id) + '?' + params({ skill, page }), { signal });
   if (signal.aborted) return;
   const enrollments = result.enrollments.length
@@ -186,18 +229,18 @@ async function student(main, id, search, signal) {
       const status = official ? 'Chính thức · ' + grade(review.score) : review ? 'Phiếu chấm nháp'
         : skill === 'SPEAKING' && item.aiScore != null ? 'AI · ' + grade(item.aiScore) + ' · Chờ chấm' : 'Chờ chấm';
       return h('li', { class: 'inline spread' }, h('div', null,
-        link(item.lesson.title, '#' + skill.toLowerCase() + '/' + encode(item.id)),
+        link(item.lesson.title, '#' + skill.toLowerCase() + '/' + encode(item.id) + (fromStudent ? '?' + fromStudent : '')),
         h('p', { class: 'muted' }, dateTime(item.submittedAt))), tag(status, Boolean(official)));
     })) : h('p', { class: 'muted' }, 'Học viên chưa nộp bài ở kỹ năng này.');
   const tabs = h('nav', { class: 'tabs', 'aria-label': 'Kỹ năng' },
     ...['WRITING', 'SPEAKING'].map((value) => link(
       (value === 'WRITING' ? 'Writing' : 'Speaking') + ' · ' + result.counts[value],
-      studentLink(id, value), { 'aria-current': value === skill ? 'page' : null },
+      studentLink(id, value, list), { 'aria-current': value === skill ? 'page' : null },
     )));
-  main.replaceChildren(link('← Danh sách học viên', '#learners'), heading(result.user.name, result.user.email),
+  main.replaceChildren(link('← Danh sách học viên', list ? '#learners?' + list : '#learners'), heading(result.user.name, result.user.email),
     h('div', { class: 'inline' }, tag(result.user.level), h('span', { class: 'muted' }, 'Đăng ký tài khoản ' + dateTime(result.user.createdAt))),
     section('Khóa đã ghi danh', enrollments),
-    section('Bài đã nộp', tabs, rows, pager(page, result.hasMore, (next) => '#learners/' + encode(id) + '?' + params({ skill, page: next }))));
+    section('Bài đã nộp', tabs, rows, pager(page, result.hasMore, (next) => studentLink(id, skill, list, next))));
 }
 
 async function queue(main, search, signal) {
@@ -248,8 +291,9 @@ function publishedReview(review, speaking) {
     review.suggestedText && h('div', { class: 'stack compact' }, h('h3', null, speaking ? 'Mẫu nói gợi ý' : 'Bản viết gợi ý'), h('p', { class: 'paper' }, review.suggestedText)));
 }
 
-function reviewForm(path, originalReview, signal, onPublish, speaking, isPlacement) {
+function reviewForm(path, originalReview, signal, speaking, isPlacement) {
   let review = originalReview;
+  let copyButton;
   const panel = h('div');
   const status = messageBox();
   const score = input('score', 'Điểm chính thức trên 100', { type: 'number', min: 0, max: 100, step: 1, required: true, value: review?.score });
@@ -269,14 +313,17 @@ function reviewForm(path, originalReview, signal, onPublish, speaking, isPlaceme
   function setCriteria(items) {
     const defaultCriteria = speaking ? ['Phát âm', 'Độ trôi chảy', 'Ngữ pháp', 'Từ vựng', 'Đáp ứng đề']
       : ['Đáp ứng đề', 'Mạch lạc', 'Ngữ pháp', 'Từ vựng'];
-    criteria = (items.length ? items : defaultCriteria.map((name) => ({ name })))
-      .slice(0, 8).map((item, index) => {
-        const name = item.name?.trim().slice(0, 120) || 'Tiêu chí ' + (index + 1);
-        const gradeField = input('criterion-' + index, 'Điểm ' + name,
-          { type: 'number', min: 0, max: 100, step: 1, value: item.score });
-        const note = textarea('note-' + index, 'Góp ý ' + name, item.comment?.slice(0, 500) ?? '', 500);
-        return { name, gradeField, note };
-      });
+    // Only scored criteria are stored. Keep the rest available when reopening a partial draft.
+    const byName = new Map(items.map(item => [!speaking && item.name === 'Đáp ứng đề bài' ? 'Đáp ứng đề' : item.name, item]));
+    const standard = byName.size === items.length && [...byName.keys()].every(name => defaultCriteria.includes(name));
+    const rows = standard ? defaultCriteria.map(name => byName.get(name) ?? { name }) : items;
+    criteria = rows.slice(0, 8).map((item, index) => {
+      const name = item.name?.trim().slice(0, 120) || 'Tiêu chí ' + (index + 1);
+      const gradeField = input('criterion-' + index, 'Điểm ' + name,
+        { type: 'number', min: 0, max: 100, step: 1, value: item.score });
+      const note = textarea('note-' + index, 'Góp ý ' + name, item.comment?.slice(0, 500) ?? '', 500);
+      return { name, gradeField, note };
+    });
     rubric.replaceChildren(...criteria.map(({ name, gradeField, note }) =>
       h('fieldset', { class: 'stack compact' }, h('legend', null, name), gradeField.field, note.field)));
   }
@@ -284,20 +331,41 @@ function reviewForm(path, originalReview, signal, onPublish, speaking, isPlaceme
   const summary = h('p', { class: 'muted' }, review ? 'Nháp lưu lúc ' + dateTime(review.updatedAt) : 'Chưa có phiếu chấm.');
   const confirmation = h('div', { class: 'stack compact', hidden: true });
   const draft = button('Lưu nháp', () => void action(draft, status, () => save(false)), true);
-  const publish = button('Gửi kết quả', () => { if (form.reportValidity()) confirmation.hidden = false; });
+  const publish = button('Gửi kết quả', () => {
+    if (!validate(true)) return;
+    confirmation.hidden = false;
+    send.focus();
+  });
   const send = button('Xác nhận gửi', () => void action(send, status, () => save(true)));
+  const cancel = () => { confirmation.hidden = true; publish.focus(); };
   confirmation.append(h('p', null, 'Gửi điểm và góp ý này vào hồ sơ của học viên?'), h('div', { class: 'inline' }, send,
-    button('Tiếp tục chỉnh sửa', () => { confirmation.hidden = true; }, true)));
-  const form = h('form', { class: 'stack', onsubmit: (event) => { event.preventDefault(); } },
+    button('Tiếp tục chỉnh sửa', cancel, true)));
+  function edited() {
+    confirmation.hidden = true;
+    message(status, '');
+  }
+  const form = h('form', { class: 'stack', onsubmit: (event) => { event.preventDefault(); }, oninput: edited,
+    onkeydown: (event) => { if (event.key === 'Escape' && !confirmation.hidden && !state.saving) cancel(); } },
     summary, band && h('label', null, 'Mức xếp lớp của kỹ năng này', band),
     score.field, comment.field, h('h3', null, 'Điểm theo tiêu chí (tùy chọn)'), rubric, suggested.field,
     h('div', { class: 'inline' }, draft, publish), confirmation, status);
+  const snapshot = () => JSON.stringify(Array.from(new FormData(form)));
+  const state = { saved: snapshot(), changed: () => snapshot() !== state.saved, saving: false };
+  function validate(sendResult) {
+    if (band) band.required = sendResult;
+    for (const { gradeField, note } of criteria) gradeField.control.required = Boolean(note.control.value.trim());
+    comment.control.setCustomValidity(comment.control.value.trim() ? '' : 'Nhập góp ý cho học viên.');
+    return form.reportValidity();
+  }
   async function save(sendResult) {
-    if (sendResult && band && !band.value) throw new Error('Chọn mức A1–B2 cho bài đầu vào trước khi gửi.');
-    if (!form.reportValidity() || !comment.control.value.trim()) throw new Error('Nhập điểm và góp ý cho học viên.');
-    const filled = criteria.filter(({ gradeField, note }) => gradeField.control.value || note.control.value.trim());
-    if (filled.some(({ gradeField }) => !gradeField.control.value)) throw new Error('Nhập điểm cho tiêu chí đã có góp ý.');
-    draft.disabled = publish.disabled = send.disabled = true;
+    if (state.saving || !validate(sendResult)) return;
+    const filled = criteria.filter(({ gradeField }) => gradeField.control.value);
+    const values = snapshot();
+    state.saving = true;
+    form.setAttribute('aria-busy', 'true');
+    for (const field of form.elements) field.disabled = true;
+    if (copyButton) copyButton.disabled = true;
+    message(status, sendResult ? 'Đang gửi kết quả…' : 'Đang lưu nháp…');
     try {
       review = await api(path + '/review', { method: 'PUT', signal, body: {
         score: Number(score.control.value), comment: comment.control.value, suggestedText: suggested.control.value,
@@ -305,19 +373,33 @@ function reviewForm(path, originalReview, signal, onPublish, speaking, isPlaceme
         criteria: filled.map(({ name, gradeField, note }) => ({ name, score: Number(gradeField.control.value), comment: note.control.value })),
         revision: review?.revision ?? 0, publish: sendResult,
       } });
+      if (signal.aborted) return;
+      state.saved = values;
       confirmation.hidden = true;
       if (review.publishedAt) {
+        activeReview = undefined;
         panel.replaceChildren(publishedReview(review, speaking));
-        onPublish();
+        const result = panel.querySelector('h2');
+        result.tabIndex = -1;
+        result.focus();
+        copyButton?.remove();
         return;
       }
       summary.textContent = 'Nháp lưu lúc ' + dateTime(review.updatedAt);
       message(status, 'Đã lưu nháp phiếu chấm.');
-    } finally { draft.disabled = publish.disabled = send.disabled = false; }
+    } finally {
+      state.saving = false;
+      form.removeAttribute('aria-busy');
+      for (const field of form.elements) field.disabled = false;
+      if (copyButton) copyButton.disabled = false;
+    }
   }
+  if (!review?.publishedAt) activeReview = state;
   panel.append(review?.publishedAt ? publishedReview(review, speaking) : section('Phiếu chấm', form));
-  return { panel, copy(feedback) {
-    if (review?.publishedAt) return;
+  function copy(feedback) {
+    if (state.saving || review?.publishedAt) return;
+    if ((review || state.changed()) && !window.confirm('Thay điểm, góp ý và tiêu chí hiện tại bằng nhận xét AI?')) return;
+    edited();
     score.control.value = feedback.score;
     comment.control.value = [
       feedback.strengths?.length && 'Điểm mạnh\n' + feedback.strengths.join('\n'),
@@ -325,31 +407,43 @@ function reviewForm(path, originalReview, signal, onPublish, speaking, isPlaceme
     ].filter(Boolean).join('\n\n').slice(0, 4000);
     setCriteria(feedback.criteria ?? []);
     score.control.focus();
-  } };
+  }
+  function addCopyButton(ai, feedback) {
+    if (review?.publishedAt) return;
+    copyButton = button('Chép AI vào phiếu chấm', () => copy(feedback), true);
+    copyButton.disabled = state.saving;
+    ai.append(copyButton);
+  }
+  return { panel, addCopyButton };
 }
 
-async function writing(main, id, signal) {
+function reviewWithFeedback(path, item, signal, speaking, play) {
+  const ai = h('div', { class: 'stack compact' });
+  const review = reviewForm(path, item.review, signal, speaking, item.isPlacement);
+  function update(feedback) {
+    ai.replaceChildren(feedbackView(feedback, play));
+    if (feedback) review.addCopyButton(ai, feedback);
+  }
+  update(item.aiFeedback);
+  return { ai, review, update };
+}
+
+function backToStudent(userId, skill, search) {
+  return link('← Hồ sơ học viên', studentLink(userId, skill, search.get('list') ?? '', pageNumber(search)));
+}
+
+async function writing(main, id, search, signal) {
   const path = '/admin/writing/' + encode(id);
   const item = await api(path, { signal });
   if (signal.aborted) return;
-  let feedback = item.aiFeedback;
-  let published = Boolean(item.review?.publishedAt);
-  const ai = h('div', { class: 'stack compact' });
   const box = messageBox();
-  const update = () => ai.replaceChildren(feedbackView(feedback),
-    feedback && !published && button('Chép AI vào phiếu chấm', () => review.copy(feedback), true));
-  const review = reviewForm(path, item.review, signal, () => {
-    published = true;
-    update();
-  }, false, item.isPlacement);
-  update();
-  const generate = !feedback && item.available ? button('Tạo nhận xét AI', () => void action(generate, box, async () => {
+  const { ai, review, update } = reviewWithFeedback(path, item, signal, false);
+  const generate = !item.aiFeedback && item.available ? button('Tạo nhận xét AI', () => void action(generate, box, async () => {
     const result = await api(path + '/ai-feedback', { method: 'POST', signal });
-    feedback = result.aiFeedback;
-    update();
+    update(result.aiFeedback);
     generate.remove();
   }), true) : null;
-  main.replaceChildren(link('← Hồ sơ học viên', studentLink(item.userId, 'WRITING')),
+  main.replaceChildren(backToStudent(item.userId, 'WRITING', search),
     heading(item.lesson.title, item.studentName + ' · ' + dateTime(item.submittedAt)),
     h('div', { class: 'grid' }, h('div', { class: 'stack' },
       item.assignment && section('Đề bài', h('p', { class: 'paper' }, item.assignment)),
@@ -357,7 +451,7 @@ async function writing(main, id, signal) {
       section('Nhận xét AI', ai, generate, !item.available && !item.aiFeedback && h('p', { class: 'muted' }, 'Cần cấu hình dịch vụ AI để tạo nhận xét.'), box)), review.panel));
 }
 
-async function speaking(main, id, signal) {
+async function speaking(main, id, search, signal) {
   const path = '/admin/speaking/' + encode(id);
   const item = await api(path, { signal });
   if (signal.aborted) return;
@@ -387,21 +481,11 @@ async function speaking(main, id, signal) {
       }
     })();
   } : null;
-  let feedback = item.aiFeedback;
-  let published = Boolean(item.review?.publishedAt);
-  const ai = h('div', { class: 'stack compact' });
   const aiMessage = messageBox();
-  const update = () => ai.replaceChildren(feedbackView(feedback, play),
-    feedback && !published && button('Chép AI vào phiếu chấm', () => review.copy(feedback), true));
-  const review = reviewForm(path, item.review, signal, () => {
-    published = true;
-    update();
-  }, true, item.isPlacement);
-  update();
+  const { ai, review, update } = reviewWithFeedback(path, item, signal, true, play);
   const analyze = item.available && item.hasAudio && !item.aiFeedback ? button('Phân tích bài nói', () => void action(analyze, aiMessage, async () => {
     const response = await api(path + '/ai-feedback', { method: 'POST', signal });
-    feedback = response.aiFeedback;
-    update();
+    update(response.aiFeedback);
     analyze.remove();
   })) : null;
   const transcript = h('div', { class: 'stack compact' });
@@ -422,7 +506,7 @@ async function speaking(main, id, signal) {
   const notes = item.notes.filter((note) => note?.message || note?.suggestion).map((note) => ({
     second: note.startSec, text: [note.message, note.suggestion].filter(Boolean).join(' · '),
   }));
-  main.replaceChildren(link('← Hồ sơ học viên', studentLink(item.userId, 'SPEAKING')),
+  main.replaceChildren(backToStudent(item.userId, 'SPEAKING', search),
     heading(item.lessonTitle, item.studentName + ' · ' + dateTime(item.submittedAt)),
     item.assignment && section('Đề bài', h('p', { class: 'paper' }, item.assignment)),
     h('div', { class: 'grid' }, h('div', { class: 'stack' },
@@ -439,38 +523,48 @@ async function speaking(main, id, signal) {
 
 async function renderRoute() {
   if (!account) return;
+  const firstLoad = Boolean(app.querySelector('.boot'));
   abandonPage();
   navigation = new AbortController();
   const { signal } = navigation;
   const [route, query] = (location.hash.slice(1) || 'learners').split('?');
   const [sectionName, rawId] = route.split('/');
   const search = new URLSearchParams(query);
-  const main = h('main', { class: 'workspace stack' }, h('p', { role: 'status' }, 'Đang tải…'));
+  const main = h('main', { class: 'workspace stack', tabindex: -1 }, h('p', { role: 'status' }, 'Đang tải…'));
   layout(main, sectionName === 'queue'
     ? (search.get('skill') === 'speaking' ? 'speaking' : 'writing')
     : ['writing', 'speaking'].includes(sectionName) ? sectionName : undefined);
   try {
     const id = rawId && decodeURIComponent(rawId);
     if (sectionName === 'learners' && id) await student(main, id, search, signal);
-    else if (sectionName === 'writing' && id) await writing(main, id, signal);
-    else if (sectionName === 'speaking' && id) await speaking(main, id, signal);
+    else if (sectionName === 'writing' && id) await writing(main, id, search, signal);
+    else if (sectionName === 'speaking' && id) await speaking(main, id, search, signal);
     else if (sectionName === 'queue') await queue(main, search, signal);
     else await learners(main, search, signal);
   } catch (error) {
     if (signal.aborted) return;
-    if (error.status === 401) return showLogin('Phiên đã hết hạn. Bạn hãy đăng nhập lại.');
+    if (error.status === 401) { abandonPage(); return showLogin('Phiên đã hết hạn. Bạn hãy đăng nhập lại.'); }
     main.replaceChildren(heading('Không tải được trang'), h('p', { role: 'alert' }, error.message),
       button('Thử lại', renderRoute, true), link('Danh sách học viên', '#learners'));
   }
+  if (!firstLoad && !signal.aborted && document.activeElement === document.body) {
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
 }
 
-window.addEventListener('hashchange', () => void renderRoute());
+window.addEventListener('beforeunload', (event) => {
+  if (!activeReview?.saving && !activeReview?.changed()) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
+window.addEventListener('hashchange', (event) => {
+  if (!allowNavigation()) return history.replaceState(null, '', event.oldURL);
+  void renderRoute();
+});
 try {
   account = await api('/session');
 } catch (error) {
-  if (error.status === 401) {
-    try { account = await api('/session/refresh', { method: 'POST' }, false); }
-    catch (refreshError) { showLogin(refreshError.status === 401 ? '' : refreshError.message); }
-  } else showLogin(error.message);
+  showLogin(error.status === 401 ? '' : error.message);
 }
 if (account) await renderRoute();

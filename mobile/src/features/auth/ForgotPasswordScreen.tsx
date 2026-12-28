@@ -42,6 +42,7 @@ export default function ForgotPassword() {
         body: { email: email.trim() },
       });
       setSent(true);
+      setCode('');
       setMessage(result.message);
       setRemaining(60);
       setResendAt(Date.now() + 60_000);
@@ -75,6 +76,7 @@ export default function ForgotPassword() {
   return (
     <AuthShell
       kind="reset"
+      submit={sent ? reset : send}
       title={sent ? 'Đặt mật khẩu mới' : 'Quên mật khẩu?'}
       subtitle={
         sent
@@ -95,6 +97,7 @@ export default function ForgotPassword() {
           keyboardType="email-address"
           autoComplete="email"
           editable={!sent && !busy}
+          onSubmitEditing={send}
         />
         {sent && (
           <>

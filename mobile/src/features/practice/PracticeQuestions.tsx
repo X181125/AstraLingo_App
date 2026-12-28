@@ -6,7 +6,9 @@ export function Questions({
   questions,
   selections,
   onChange,
+  disabled,
 }: {
+  disabled?: boolean;
   questions: Question[];
   selections: number[];
   onChange: (next: number[]) => void;
@@ -23,6 +25,7 @@ export function Questions({
               key={index}
               label={option}
               selected={index === selections[i]}
+              disabled={disabled}
               onPress={() => onChange(questions.map((_, k) => (k === i ? index : (selections[k] ?? -1))))}
             />
           ))}

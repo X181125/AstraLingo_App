@@ -20,7 +20,11 @@ export type AdminWritingItem = WritingSubmission & {
   reviewState: 'PENDING' | 'DRAFT' | 'PUBLISHED';
 };
 
-export type AdminReview = WritingReview & { revision: number; updatedAt: string };
+export type AdminReview = WritingReview & {
+  revision: number;
+  updatedAt: string;
+  placementBand: import('@/features/placement/placement').Band | null;
+};
 
 export type AdminWritingDetail = Omit<AdminWritingItem, 'reviewState'> & {
   text: string;
@@ -28,6 +32,7 @@ export type AdminWritingDetail = Omit<AdminWritingItem, 'reviewState'> & {
   aiFeedback: Feedback | null;
   review: AdminReview | null;
   available: boolean;
+  isPlacement: boolean;
 };
 
 export type WritingResultItem = {

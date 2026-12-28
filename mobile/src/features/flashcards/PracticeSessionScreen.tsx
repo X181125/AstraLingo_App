@@ -16,7 +16,7 @@ export default function PracticeSession() {
     mode?: string;
     shuffle?: string;
   }>();
-  const { token } = useAuth(),
+  const { token, user } = useAuth(),
     action = useAction();
   const [cards, setCards] = useState<Card[]>(),
     [index, setIndex] = useState(0),
@@ -27,14 +27,26 @@ export default function PracticeSession() {
     if (!token) return;
     const ctrl = new AbortController();
     async function load() {
-      const keys: unknown = deckIds ? JSON.parse(deckIds) : [deckId ?? id].filter(Boolean);
-      if (!Array.isArray(keys) || keys.some((k) => typeof k !== 'string' && typeof k !== 'number'))
+      let keys: unknown;
+      try {
+        keys = deckIds ? JSON.parse(deckIds) : [deckId ?? id].filter(Boolean);
+      } catch {
         throw Error('Invalid deck selection.');
-      const decks = await Promise.all(
-        [...new Set(keys.map(String))].map((key) =>
+      }
+      if (!Array.isArray(keys) || !keys.length || keys.some(k =>
+        !(typeof k === 'string' || typeof k === 'number') || !/^[\w-]{1,128}$/.test(String(k)))) {
+        throw Error('Invalid deck selection.');
+      }
+      const decks: Deck[] = [];
+      const ids = [...new Set(keys.map(String))];
+      for (let start = 0; start < ids.length; start += 4) {
+        if (ctrl.signal.aborted) return;
+        const group = await Promise.all(ids.slice(start, start + 4).map(key =>
           api<Deck>('/learn/decks/' + encodeURIComponent(key), { token, signal: ctrl.signal }),
-        ),
-      );
+        ));
+        decks.push(...group);
+      }
+      if (decks.some(deck => deck.ownerId !== user?.id)) throw Error('Copy public decks to My Lists before practising.');
       const due = decks
         .flatMap((d) => d.cards ?? [])
         .filter((c) => !c.reviews.length || Date.parse(c.reviews[0].nextReview) <= Date.now());
@@ -50,11 +62,12 @@ export default function PracticeSession() {
       }
     }
     setError('');
+    setCards(undefined);
     load().catch((e) => {
       if (!ctrl.signal.aborted) setError(e.message);
     });
     return () => ctrl.abort();
-  }, [token, deckIds, deckId, id, shuffle, retry]);
+  }, [token, user?.id, deckIds, deckId, id, shuffle, retry]);
   const card = cards?.[index];
   return (
     <LearningScreen title="Practice Session" back>
@@ -62,7 +75,8 @@ export default function PracticeSession() {
       {error ? (
         <>
           <Notice message={error} />
-          <Button label="Try again" onPress={() => setRetry((n) => n + 1)} />
+          {error !== 'Invalid deck selection.' && <Button label="Try again" onPress={() => setRetry((n) => n + 1)} />}
+          <Button label="Choose decks" secondary onPress={() => router.replace('/study/flashcards/practice')} />
         </>
       ) : !cards ? (
         <Copy>Loading cards…</Copy>
@@ -91,7 +105,10 @@ export default function PracticeSession() {
                       token,
                       body: { answer },
                     });
-                    if (index + 1 === cards.length)
+                    if (answer === 'again') {
+                      setCards([...cards.slice(0, index), ...cards.slice(index + 1), card]);
+                      flip(false);
+                    } else if (index + 1 === cards.length)
                       router.replace({
                         pathname: '/study/flashcards/practice_complete',
                         params: { total: String(cards.length) },

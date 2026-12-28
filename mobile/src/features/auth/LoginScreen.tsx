@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/ui/typography';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Link, Redirect, useLocalSearchParams } from 'expo-router';
 import { AndroidDownloadBanner } from './AndroidDownloadBanner';
 import { AuthShell, Button, Field, Notice, s } from '@/ui/UI';
 import { useAuth } from '@/core/auth';
@@ -17,7 +17,7 @@ export default function Login() {
     [error, setError] = useState('');
   if (auth.user) return <Redirect href="/(tabs)/home" />;
   async function submit() {
-    if (busy) return;
+    if (busy || auth.loading) return;
     if (!email.trim() || !password) {
       setError('Nhập email và mật khẩu để tiếp tục nhé.');
       return;
@@ -26,7 +26,6 @@ export default function Login() {
     setError('');
     try {
       await auth.login(email.trim(), password);
-      router.replace('/(tabs)/home');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -34,7 +33,7 @@ export default function Login() {
     }
   }
   return (
-    <AuthShell title="Chào mừng trở lại">
+    <AuthShell title="Chào mừng trở lại" submit={submit}>
       <View style={{ gap: 19 }}>
         {params.reset === 'success' && (
           <Notice success message="Mật khẩu đã được đổi. Đăng nhập để tiếp tục nhé." />
@@ -63,22 +62,18 @@ export default function Login() {
           onSubmitEditing={submit}
           editable={!busy}
         />
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push('/forgot-password')}
-          style={{ alignSelf: 'flex-end', paddingVertical: 3 }}
-        >
+        <Link href="/forgot-password" disabled={busy} style={{ alignSelf: 'flex-end', paddingVertical: 3 }}>
           <Text style={s.link}>Quên mật khẩu?</Text>
-        </Pressable>
+        </Link>
         <Notice message={error} />
-        <Button label="Đăng nhập" icon="arrow-forward" loading={busy} onPress={submit} />
+        <Button label="Đăng nhập" icon="arrow-forward" loading={busy || auth.loading} onPress={submit} />
       </View>
-      <SocialLogin />
+      <SocialLogin disabled={busy || auth.loading} />
       <View style={s.centerRow}>
         <Text style={{ color: c.muted, fontSize: 13 }}>Chưa có tài khoản?</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.push('/register')}>
+        <Link href="/register" disabled={busy}>
           <Text style={s.link}>Đăng ký ngay</Text>
-        </Pressable>
+        </Link>
       </View>
       <AndroidDownloadBanner />
       {__DEV__ && (

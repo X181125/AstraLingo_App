@@ -78,8 +78,9 @@ export default function CourseDetail() {
       <ScrollView contentContainerStyle={st.container}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Quay về Trang chủ"
-          onPress={() => router.replace('/(tabs)/home')}
+          accessibilityLabel="Quay lại"
+          hitSlop={8}
+          onPress={() => router.canDismiss() ? router.back() : router.replace('/home')}
           style={st.back}
         >
           <Ionicons name="arrow-back" size={20} color={c.ink} />

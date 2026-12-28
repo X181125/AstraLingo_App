@@ -5,6 +5,7 @@ import { Redirect, router, useSegments } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/core/auth';
 import { tabs } from '@/navigation/tabs';
+import { useAndroidBack } from '@/navigation/useAndroidBack';
 import { heading, useAppColors } from './theme';
 import { Text } from './typography';
 
@@ -12,10 +13,18 @@ export function LearningScreen({
   title,
   subtitle,
   back = false,
+  onBack,
   children,
-}: PropsWithChildren<{ title: string; subtitle?: string; back?: boolean }>) {
+}: PropsWithChildren<{ title: string; subtitle?: string; back?: boolean; onBack?: () => void }>) {
   const auth = useAuth();
-  const route = useSegments()[0] as string;
+  useAndroidBack(onBack);
+  const [route, section] = useSegments() as string[];
+  const parentTab = route === '(tabs)' ? section :
+    ['settings', 'writing-results', 'speaking-results', 'admin', 'placement'].includes(route) ? 'profile' : 'study';
+  function goBack() {
+    if (router.canDismiss()) return router.back();
+    router.replace('/' + (parentTab || 'study'));
+  }
   const c = useAppColors();
   if (auth.loading) return <ActivityIndicator color={c.purple} style={{ flex: 1 }} />;
   if (!auth.user) return <Redirect href={auth.connectionError ? '/' : '/login'} />;
@@ -33,7 +42,7 @@ export function LearningScreen({
                   accessibilityRole="button"
                   accessibilityLabel="Quay lại"
                   hitSlop={8}
-                  onPress={() => (router.canGoBack() ? router.back() : router.replace('/study'))}
+                  onPress={onBack ?? goBack}
                   style={{ padding: 8 }}
                 >
                   <Ionicons name="chevron-back" size={24} color={c.ink} />
@@ -75,6 +84,8 @@ export function LearningScreen({
               <Pressable
                 key={name}
                 accessibilityRole="tab"
+                accessibilityLabel={title}
+                aria-selected={active}
                 accessibilityState={{ selected: active }}
                 onPress={() => router.navigate('/' + name)}
                 style={{ flex: 1, gap: 2, alignItems: 'center', justifyContent: 'center' }}

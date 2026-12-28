@@ -6,6 +6,7 @@ import { useFocusedData } from '@/core/useFocusedData';
 import { ActionNotice, Choice, Choices, Copy, Input, Panel, Pending, Section } from '@/ui/Learning';
 import { Recorder, Listen } from '@/ui/PracticeAudio';
 import { Button } from '@/ui/UI';
+import { ConfirmButton } from '@/ui/ConfirmButton';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import { uploadRecording, type Recording } from '@/core/audio';
@@ -71,6 +72,8 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
   );
   const [audioId, setAudioId] = useState(initial?.audioId);
   const [audio, setAudio] = useState<Recording>();
+  const [recording, setRecording] = useState(false);
+  const [recorderKey, resetRecorder] = useState(0);
   const path = id ? `/study/lessons/${id}` : '/study/lessons';
   const objective = type === 'READING' || type === 'LISTENING';
 
@@ -130,9 +133,9 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
       {(!!id || step === 1) && (
         <>
           <Section title="Lesson details">
-            <Input label="Tên bài" value={title} onChangeText={setTitle} maxLength={120} />
+            <Input editable={!action.busy} label="Tên bài" value={title} onChangeText={setTitle} maxLength={120} />
             <Copy>Khóa học</Copy>
-            <Choices
+            <Choices disabled={action.busy}
               values={courses.map((course) => course.id)}
               value={courseId}
               label={(value) => courses.find((course) => course.id === value)?.title ?? value}
@@ -142,6 +145,7 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
             <Input
               label={type === 'LISTENING' ? 'Nội dung bài nghe' : objective ? 'Đoạn văn tiếng Anh' : 'Đề bài'}
               multiline
+              editable={!action.busy}
               value={body}
               onChangeText={setBody}
               maxLength={10_000}
@@ -151,11 +155,15 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
                 <Input
                   label="Transcript (mỗi dòng: giây | nội dung)"
                   multiline
+                  editable={!action.busy}
                   value={lines}
                   onChangeText={setLines}
                   placeholder="0 | Hello.\n4 | Nice to meet you."
                 />
                 <Recorder
+                  key={recorderKey}
+                  disabled={action.busy}
+                  onRecordingChange={setRecording}
                   allowFile
                   onRecorded={(recording) => {
                     setAudio(recording);
@@ -166,8 +174,10 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
                 {(audio || audioId) && (
                   <Button
                     label="Bỏ bản ghi"
+                    disabled={recording || action.busy}
                     secondary
                     onPress={() => {
+                      resetRecorder(n => n + 1);
                       setAudio(undefined);
                       setAudioId(undefined);
                     }}
@@ -182,6 +192,7 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
                 <Panel key={i}>
                   <Input
                     label={`Câu ${i + 1}`}
+                    editable={!action.busy}
                     value={question.prompt}
                     onChangeText={(prompt) => setQuestion(i, { prompt })}
                     maxLength={400}
@@ -190,6 +201,7 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
                     <Input
                       key={optionIndex}
                       label={`Lựa chọn ${optionIndex + 1}`}
+                      editable={!action.busy}
                       value={option}
                       onChangeText={(changed) =>
                         setQuestion(i, {
@@ -200,7 +212,7 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
                     />
                   ))}
                   <Copy>Đáp án đúng</Copy>
-                  <Choices
+                  <Choices disabled={action.busy}
                     values={question.options.map((_, index) => index)}
                     value={question.answer}
                     label={(value) => String(value + 1)}
@@ -208,21 +220,23 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
                   />
                   <Input
                     label="Giải thích"
+                    editable={!action.busy}
                     value={question.explanation}
                     onChangeText={(explanation) => setQuestion(i, { explanation })}
                     maxLength={500}
                   />
-                  <Button
+                  <ConfirmButton
                     label="Bỏ câu hỏi"
-                    secondary
-                    onPress={() => setQuestions((items) => items.filter((_, j) => j !== i))}
+                    confirm="Xác nhận bỏ câu hỏi"
+                    disabled={action.busy}
+                    onConfirm={() => setQuestions((items) => items.filter((_, j) => j !== i))}
                   />
                 </Panel>
               ))}
               <Button
                 label="Thêm câu hỏi"
                 secondary
-                disabled={questions.length >= 20}
+                disabled={action.busy || questions.length >= 20}
                 onPress={() => setQuestions((items) => [...items, blankQuestion()])}
               />
               {ai.data?.available && (
@@ -247,7 +261,7 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
             </Section>
           )}
           <Section title="Xuất bản">
-            <Choices
+            <Choices disabled={action.busy}
               values={statuses}
               value={status}
               label={(item) => statusName[item]}
@@ -256,6 +270,7 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
             {status === 'PUBLISHED' && (
               <Choice
                 label={published ? 'Hiển thị trong cộng đồng' : 'Chỉ tài khoản của tôi'}
+                disabled={action.busy}
                 selected={published}
                 onPress={() => setPublished((value) => !value)}
               />
@@ -264,11 +279,11 @@ function LessonForm({ id, initial, courses }: { id?: string; initial?: Draft; co
             <Button
               label="Lưu bài luyện"
               loading={action.busy}
-              disabled={!courseId || title.trim().length < 2 || !body.trim()}
+              disabled={recording || !courseId || title.trim().length < 2 || !body.trim()}
               onPress={() => void action.run(save)}
             />
           </Section>
-          {!id && <Button label="Back" secondary onPress={() => setStep(0)} />}
+          {!id && <Button label="Back" disabled={action.busy || recording} secondary onPress={() => setStep(0)} />}
         </>
       )}
     </>

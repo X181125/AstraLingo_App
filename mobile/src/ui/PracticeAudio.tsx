@@ -1,5 +1,7 @@
 import { API_URL } from '@/core/api';
-import React, { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useFocusEffect, useNavigation } from 'expo-router';
+import { usePauseOnBlur } from '@/core/usePauseOnBlur';
 import { Linking, Platform, View } from 'react-native';
 import {
   AudioModule,
@@ -38,18 +40,44 @@ export function Recorder({
   const [uri, setUri] = useState<string>();
   const player = useAudioPlayer(uri ?? null);
   const playback = useAudioPlayerStatus(player);
+  const recording = useRef(false);
+  const session = useRef(0);
+  const navigation = useNavigation();
+  usePauseOnBlur(player);
+  useLayoutEffect(() => {
+    function interrupt() {
+      ++session.current;
+      if (recording.current) {
+        recording.current = false;
+        void recorder.stop().catch(() => undefined);
+        void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+        setMic(false);
+      }
+      onRecordingChange?.(false);
+    }
+    const unsubscribe = navigation.addListener('blur', interrupt);
+    // Layout cleanup runs before expo-audio releases its native recorder.
+    return () => { unsubscribe(); interrupt(); };
+  }, [navigation, recorder, onRecordingChange]);
+  useEffect(() => () => {
+    if (Platform.OS === 'web' && uri?.startsWith('blob:')) URL.revokeObjectURL(uri);
+  }, [uri]);
+
   async function stop() {
+    if (!recording.current) return;
+    recording.current = false;
+    const current = session.current;
     try {
       await recorder.stop();
+      if (!recorder.uri) throw new Error('Chưa nhận được bản ghi. Hãy thử ghi lại.');
+      const sample = await readRecording(recorder.uri);
+      if (session.current !== current) return;
+      setUri(recorder.uri);
+      onRecorded(sample);
     } finally {
       setMic(false);
       onRecordingChange?.(false);
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-    }
-    if (recorder.uri) {
-      const recording = await readRecording(recorder.uri);
-      setUri(recorder.uri);
-      onRecorded(recording);
     }
   }
   useEffect(() => {
@@ -57,13 +85,6 @@ export function Recorder({
     const timeout = setTimeout(() => void action.run(stop), 90_000);
     return () => clearTimeout(timeout);
   }, [mic]);
-  useEffect(
-    () => () => {
-      onRecordingChange?.(false);
-      void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
-    },
-    [onRecordingChange],
-  );
   return (
     <View style={{ gap: 10 }}>
       <ActionNotice action={action} />
@@ -83,24 +104,36 @@ export function Recorder({
               if (Platform.OS === 'web' && !globalThis.isSecureContext) {
                 throw new Error('Trình duyệt cần HTTPS hoặc localhost để bật microphone.');
               }
-              const permission = await AudioModule.requestRecordingPermissionsAsync();
-              setNeedsSettings(!permission.granted && !permission.canAskAgain);
-              if (!permission.granted) {
-                throw new Error(Platform.OS === 'web'
-                  ? 'Hãy cho phép microphone trong cài đặt của trang rồi thử lại.'
-                  : 'Hãy cho phép AstraLingo dùng microphone trong Cài đặt rồi thử lại.');
-              }
-              if (playback.playing) player.pause();
-              await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-              try {
-                await recorder.prepareToRecordAsync();
-                recorder.record();
-              } catch (error) {
-                await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-                throw error;
-              }
-              setMic(true);
+              const current = session.current;
               onRecordingChange?.(true);
+              try {
+                const permission = await AudioModule.requestRecordingPermissionsAsync();
+                if (current !== session.current) return;
+                setNeedsSettings(!permission.granted && !permission.canAskAgain);
+                if (!permission.granted) {
+                  throw new Error(Platform.OS === 'web'
+                    ? 'Hãy cho phép microphone trong cài đặt của trang rồi thử lại.'
+                    : 'Hãy cho phép AstraLingo dùng microphone trong Cài đặt rồi thử lại.');
+                }
+                if (playback.playing) player.pause();
+                await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+                if (current !== session.current) return;
+                await recorder.prepareToRecordAsync();
+                if (current !== session.current) {
+                  // Expo Web acquires the microphone in prepare and releases it on stop.
+                  if (Platform.OS === 'web') recorder.record();
+                  await recorder.stop();
+                  return;
+                }
+                recorder.record();
+                recording.current = true;
+                setMic(true);
+              } finally {
+                if (!recording.current) {
+                  onRecordingChange?.(false);
+                  await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+                }
+              }
             })
           }
         />
@@ -182,42 +215,43 @@ export function Listen({
   const action = useAction();
   const [shown, setShown] = useState(initiallyShown);
   const [mode, setMode] = useState<'normal' | 'shadow'>('normal');
-  const cached = React.useRef<{ id: string; expiresAt?: number; cleanup: () => void } | null>(null);
-  const alive = React.useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      cached.current?.cleanup();
-      cached.current = null;
-      void Speech.stop();
-    };
-  }, []);
+  const cached = useRef<{ id: string; expiresAt?: number; cleanup: () => void } | null>(null);
+  const session = useRef(0);
+  usePauseOnBlur(player);
+  useFocusEffect(useCallback(() => () => {
+    ++session.current;
+    if (!audioId && !source) void Speech.stop().catch(() => undefined);
+  }, [audioId, source]));
+  useEffect(() => () => {
+    cached.current?.cleanup();
+    cached.current = null;
+  }, [audioId]);
   async function play(start?: number) {
+    const current = session.current;
     if (audioId || source) {
-      if (
-        audioId &&
-        (cached.current?.id !== audioId || (cached.current.expiresAt ?? Infinity) <= Date.now())
-      ) {
+      if (start === undefined && status.playing) {
+        player.pause();
+        return;
+      }
+      if (audioId && (cached.current?.id !== audioId || (cached.current.expiresAt ?? Infinity) <= Date.now())) {
         const media = await getPlayback(token, audioId);
-        if (!alive.current) {
+        if (current !== session.current) {
           media.cleanup();
           return;
         }
         cached.current?.cleanup();
         player.replace(media.uri);
         cached.current = { id: audioId, expiresAt: media.expiresAt, cleanup: media.cleanup };
-      } else if (start === undefined && status.playing) {
-        player.pause();
-        return;
       }
       if (start !== undefined || status.didJustFinish) await player.seekTo(start ?? 0);
+      if (current !== session.current) return;
       player.setPlaybackRate(mode === 'shadow' ? 0.8 : 1);
       player.play();
       return;
     }
     if (!body) return;
     await Speech.stop();
+    if (current !== session.current) return;
     const segment = start !== undefined ? transcript?.find((part) => part.second === start)?.text : undefined;
     Speech.speak(segment ?? body, {
       language: 'en-US',
@@ -242,9 +276,7 @@ export function Listen({
         <Button
           label="Dừng đọc"
           secondary
-          onPress={() => {
-            void Speech.stop();
-          }}
+          onPress={() => void action.run(() => Speech.stop())}
         />
       )}
       {feedbackCues.length > 0 && (audioId || source) && (
@@ -260,7 +292,11 @@ export function Listen({
           <Choice
             label={mode === 'shadow' ? 'Luyện nhại: tốc độ chậm' : 'Bật luyện nhại'}
             selected={mode === 'shadow'}
-            onPress={() => setMode((m) => (m === 'shadow' ? 'normal' : 'shadow'))}
+            onPress={() => {
+              const next = mode === 'shadow' ? 'normal' : 'shadow';
+              if (status.playing) player.setPlaybackRate(next === 'shadow' ? 0.8 : 1);
+              setMode(next);
+            }}
           />
           <Button
             label={shown ? 'Ẩn transcript' : 'Xem transcript'}

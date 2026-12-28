@@ -27,7 +27,7 @@ export default function History() {
     return () => { active = false; };
   }, [retry, examApi]));
   return <SafeAreaView style={{flex:1,backgroundColor:c.paper}}><ScrollView contentContainerStyle={{padding:20,gap:14,width:"100%",maxWidth:760,alignSelf:"center"}}>
-    <QuizHeader title="Exam history" onBack={() => router.replace("/study/exam")} />
+    <QuizHeader title="Exam history" onBack={() => router.canDismiss() ? router.back() : router.replace("/study/exam")} />
     {!!message && <Copy>{message}</Copy>}
     {login && <Text accessibilityRole="button" style={{color:c.purpleDark}} onPress={() => router.replace("/login")}>Log in</Text>}
     {message === "Could not load exam history." && <Text accessibilityRole="button" style={{color:c.purpleDark}} onPress={() => setRetry(v=>v+1)}>Try again</Text>}

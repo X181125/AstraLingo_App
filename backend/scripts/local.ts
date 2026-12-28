@@ -13,7 +13,10 @@ console.info('Khởi động PostgreSQL local (lần đầu có thể mất kho�
 const basePort = Number(process.env.LOCAL_DB_PORT || 15213);
 if (!Number.isInteger(basePort) || basePort < 1024 || basePort > 65533) throw new Error('LOCAL_DB_PORT must be between 1024 and 65533.');
 const local = await startPrismaDevServer({ name: 'astralingo-nt118', port: basePort, databasePort: basePort + 1, shadowDatabasePort: basePort + 2, persistenceMode: 'stateful' });
-process.env.DATABASE_URL = local.database.connectionString;
+// The embedded database shares a single session. Serialize concurrent screen requests here, not in production.
+const localUrl = new URL(local.database.connectionString);
+localUrl.searchParams.set('connection_limit', '1');
+process.env.DATABASE_URL = localUrl.toString();
 process.env.JWT_SECRET ||= randomBytes(48).toString('hex');
 const db = new PrismaClient();
 try {

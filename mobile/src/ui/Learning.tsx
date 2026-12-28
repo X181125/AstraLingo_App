@@ -55,14 +55,17 @@ export function Choice({
   label,
   children,
   selected,
+  disabled,
   onPress,
-}: PropsWithChildren<{ label: string; selected?: boolean; onPress: () => void }>) {
+}: PropsWithChildren<{ label: string; selected?: boolean; disabled?: boolean; onPress: () => void }>) {
   const c = useAppColors();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      aria-pressed={selected}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={[
         styles.choice,
@@ -109,9 +112,11 @@ export function Choices<T extends string | number>({
   value,
   label,
   onChange,
+  disabled,
 }: {
   values: readonly T[];
-  value: T;
+  value: T | null;
+  disabled?: boolean;
   label?: (item: T) => string;
   onChange: (item: T) => void;
 }) {
@@ -122,6 +127,7 @@ export function Choices<T extends string | number>({
           key={item}
           label={label?.(item) ?? String(item)}
           selected={item === value}
+          disabled={disabled}
           onPress={() => onChange(item)}
         />
       ))}

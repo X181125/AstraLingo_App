@@ -4,7 +4,8 @@ import { View, useWindowDimensions } from 'react-native';
 import { LearningScreen } from '@/ui/LearningScreen';
 import { useAction } from '@/core/useAction';
 import { useFocusedData } from '@/core/useFocusedData';
-import { ActionNotice, Copy, Input, Panel, Pending, Section } from '@/ui/Learning';
+import { ActionNotice, Choices, Copy, Input, Panel, Pending, Section } from '@/ui/Learning';
+import { placementBands } from '@/features/placement/placement';
 import { OfficialWritingReview } from './OfficialWritingReview';
 import { Button } from '@/ui/UI';
 import { api } from '@/core/api';
@@ -12,8 +13,13 @@ import { useAuth } from '@/core/auth';
 import type { Feedback } from '@/models/learning';
 import type { AdminReview, AdminWritingDetail } from '@/models/writing-reviews';
 
-const defaultCriteria = ['Đáp ứng đề bài', 'Mạch lạc', 'Ngữ pháp', 'Từ vựng']
-  .map((name) => ({ name, score: '', comment: '' }));
+function reviewCriteria(review: AdminReview | null) {
+  const entries = (review?.criteria ?? []).map(item => ({ ...item, score: String(item.score) }));
+  const names = ['Đáp ứng đề', 'Mạch lạc', 'Ngữ pháp', 'Từ vựng'];
+  const byName = new Map(entries.map(item => [item.name === 'Đáp ứng đề bài' ? names[0] : item.name, item]));
+  if (byName.size !== entries.length || [...byName.keys()].some(name => !names.includes(name))) return entries;
+  return names.map(name => byName.get(name) ?? { name, score: '', comment: '' });
+}
 
 function isScore(value: string) {
   return /^\d{1,3}$/.test(value) && Number(value) <= 100;
@@ -53,11 +59,11 @@ function ReviewWorkspace({ path, submission, reload }: {
   const [score, setScore] = useState(review ? String(review.score) : '');
   const [comment, setComment] = useState(review?.comment ?? '');
   const [suggestedText, setSuggestedText] = useState(review?.suggestedText ?? '');
-  const [criteria, setCriteria] = useState(review?.criteria.length
-    ? review.criteria.map((item) => ({ ...item, score: String(item.score) }))
-    : defaultCriteria);
+  const [criteria, setCriteria] = useState(() => reviewCriteria(review));
+  const [placementBand, setPlacementBand] = useState(review?.placementBand ?? null);
   const [confirm, setConfirm] = useState(false);
   const sent = Boolean(review?.publishedAt);
+  const incomplete = criteria.some(item => (item.score || item.comment.trim()) && !isScore(item.score));
   const split = width >= 760 && fontScale <= 1.3;
 
   function useAiFeedback() {
@@ -83,6 +89,7 @@ function ReviewWorkspace({ path, submission, reload }: {
       method: 'PUT',
       body: {
         score: Number(score), comment, suggestedText, publish, revision: review?.revision ?? 0,
+        ...(submission.isPlacement && placementBand && { placementBand }),
         criteria: filled.map((item) => ({ ...item, score: Number(item.score) })),
       },
     });
@@ -141,12 +148,18 @@ function ReviewWorkspace({ path, submission, reload }: {
           {review && <Copy>Lưu nháp lúc {new Date(review.updatedAt).toLocaleString('vi-VN')}</Copy>}
           <Input label="Điểm chính thức trên 100" value={score} onChangeText={(value) => setScore(value.replace(/\D/g, ''))}
             keyboardType="number-pad" maxLength={3} editable={!action.busy && !confirm} />
+          {submission.isPlacement && (
+            <Section title="Mức đầu vào (bắt buộc khi gửi)">
+              <Choices values={placementBands} value={placementBand} onChange={setPlacementBand}
+                disabled={action.busy || confirm} />
+            </Section>
+          )}
           <Input label="Góp ý gửi học viên" value={comment} onChangeText={setComment}
             multiline maxLength={4000} editable={!action.busy && !confirm} />
           <Section title="Điểm theo tiêu chí (tùy chọn)">
             <View style={{ flexDirection: split ? 'row' : 'column', flexWrap: 'wrap', gap: 10 }}>
               {criteria.map((item, index) => (
-                <View key={index} style={{ width: split ? '48%' : '100%' }}>
+                <View key={`${item.name}-${index}`} style={{ width: split ? '48%' : '100%' }}>
                   <Panel>
                     <Input label={'Điểm ' + item.name} value={item.score}
                       onChangeText={(value) => editCriterion(index, { score: value.replace(/\D/g, '') })}
@@ -160,17 +173,19 @@ function ReviewWorkspace({ path, submission, reload }: {
           </Section>
           <Input label="Bản viết gợi ý (tùy chọn)" value={suggestedText} onChangeText={setSuggestedText}
             multiline maxLength={15000} editable={!action.busy && !confirm} />
+          {incomplete && <Copy>Nhập điểm từ 0 đến 100 cho từng tiêu chí đã góp ý.</Copy>}
           {confirm ? (
             <Panel>
-              <Copy>Gửi {score}/100 cùng góp ý này cho {submission.studentName}?</Copy>
+              <Copy>Gửi {score}/100{placementBand ? ` · ${placementBand}` : ''} cùng góp ý này cho {submission.studentName}?</Copy>
               <Button label="Xác nhận gửi" loading={action.busy} onPress={() => void action.run(() => save(true))} />
               <Button secondary label="Tiếp tục chỉnh sửa" disabled={action.busy} onPress={() => setConfirm(false)} />
             </Panel>
           ) : (
             <View style={{ flexDirection: split ? 'row' : 'column', gap: 8 }}>
               <Button secondary label="Lưu nháp phiếu chấm" loading={action.busy}
-                disabled={!isScore(score) || !comment.trim()} onPress={() => void action.run(() => save(false))} />
-              <Button label="Gửi kết quả" icon="send-outline" disabled={action.busy || !isScore(score) || !comment.trim()}
+                disabled={incomplete || !isScore(score) || !comment.trim()} onPress={() => void action.run(() => save(false))} />
+              <Button label="Gửi kết quả" icon="send-outline"
+                disabled={action.busy || incomplete || !isScore(score) || !comment.trim() || (submission.isPlacement && !placementBand)}
                 onPress={() => setConfirm(true)} />
             </View>
           )}

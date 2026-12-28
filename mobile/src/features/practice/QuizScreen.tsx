@@ -38,7 +38,8 @@ export default function QuizScreen() {
     {quiz?.result && <Answers result={quiz.result} />}
     {quiz && !quiz.result && <>
       {seconds !== null && <Copy>{seconds > 0 ? `Thời gian còn lại ${duration(Math.ceil(seconds))}` : 'Bài đã hết giờ.'}</Copy>}
-      <Questions questions={quiz.questions} selections={answers} onChange={setAnswers} />
+      <Questions questions={quiz.questions} selections={answers} onChange={setAnswers}
+        disabled={action.busy || (seconds !== null && seconds <= 0)} />
       <Button label="Nộp bài" loading={action.busy} disabled={seconds !== null && seconds <= 0} onPress={() => void action.run(async () => {
         const result = await api<AnswerResult>(`/study/quizzes/${quiz.id}/submit`, {
           token, method: 'POST', body: { answers: quiz.questions.map((_, i) => answers[i] ?? -1) },

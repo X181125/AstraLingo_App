@@ -23,15 +23,17 @@ export default function Flashcards() {
   const [publicDeck, setPublicDeck] = useState(false);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const decks = useFocusedData<Page<Deck>>(
-    `/learn/decks?view=${view === 'explore' ? 'explore' : 'mine'}&page=${page}&q=${encodeURIComponent(query)}`,
+  const creating = params.action === 'create';
+  const choosing = !!params.action && !creating;
+  const learning = view === 'learning' && !params.action;
+  const explore = view === 'explore' && !params.action;
+  const decks = useFocusedData<Page<Deck>>(creating ? null :
+    `/learn/decks?view=${explore ? 'explore' : 'mine'}&page=${page}${explore ? '&q=' + encodeURIComponent(query) : ''}`,
   );
   const stats = useFocusedData<{ dueToday: number; remembered: number; totalCards: number }>(
-    '/flashcards/stats',
+    learning ? '/flashcards/stats' : null,
   );
-  const progress = useFocusedData<{ streak: number }>('/account/progress');
-  const creating = params.action === 'create',
-    choosing = !!params.action && !creating;
+  const progress = useFocusedData<{ streak: number }>(learning ? '/account/progress' : null);
   return (
     <LearningScreen title={creating ? 'Create Word List' : choosing ? 'Choose a deck' : 'Flashcards'} back>
       {!creating && !choosing && (
@@ -48,8 +50,10 @@ export default function Flashcards() {
               setPage(1);
             }}
           />
-          {view === 'learning' && (
+          {learning && (
             <Panel>
+              {!!stats.error && <Pending {...stats} />}
+              {!!progress.error && <Pending {...progress} />}
               <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
                 {[
                   [progress.data?.streak, 'Day Streak'],
@@ -57,7 +61,7 @@ export default function Flashcards() {
                   [stats.data?.remembered, 'Mastered'],
                 ].map(([v, label]) => (
                   <View key={label} style={{ alignItems: 'center' }}>
-                    <Copy>{v ?? '…'}</Copy>
+                    <Copy>{v ?? ((label === 'Day Streak' ? progress.error : stats.error) ? '—' : '…')}</Copy>
                     <Copy>{label}</Copy>
                   </View>
                 ))}
@@ -70,7 +74,7 @@ export default function Flashcards() {
                 title="Create Word List"
                 detail="Start a new English vocabulary deck"
                 icon="add-circle-outline"
-                onPress={() => router.push('/study/flashcards/create_list')}
+                onPress={() => router.push('/flashcards?action=create')}
               />
               <DiscoveryRow
                 title="Practice"
@@ -90,7 +94,7 @@ export default function Flashcards() {
       )}
       {creating ? (
         <Section title="Word list">
-          <Input label="Tên bộ thẻ" value={title} onChangeText={setTitle} maxLength={100} />
+          <Input label="Tên bộ thẻ" value={title} editable={!action.busy} onChangeText={setTitle} maxLength={100} />
           <Copy>Learning language · English</Copy>
           <Segments
             items={[
@@ -98,7 +102,7 @@ export default function Flashcards() {
               { id: 'public', label: 'Public' },
             ]}
             selected={publicDeck ? 'public' : 'private'}
-            onChange={(visibility) => setPublicDeck(visibility === 'public')}
+            onChange={(visibility) => !action.busy && setPublicDeck(visibility === 'public')}
           />
           <Button
             label="Tạo bộ thẻ"
@@ -112,12 +116,12 @@ export default function Flashcards() {
                   body: { title, isPublic: publicDeck },
                 });
                 setTitle('');
-                router.push({ pathname: '/flashcards/[id]', params: { id: deck.id } });
+                router.replace({ pathname: '/flashcards/[id]', params: { id: deck.id } });
               })
             }
           />
         </Section>
-      ) : view === 'explore' ? (
+      ) : explore ? (
         <>
           <Input
             label="Tìm bộ thẻ công khai"
@@ -139,14 +143,14 @@ export default function Flashcards() {
           />
         </>
       ) : null}
-      {view === 'learning' && !creating && !choosing && (
+      {learning && (
         <Section title="Learning">
           <Copy>Review words that are due today.</Copy>
         </Section>
       )}
       <ActionNotice action={action} />
-      <Pending {...decks} />
-      {!creating && !decks.loading && decks.data?.items.length === 0 && <Copy>Chưa tìm thấy bộ thẻ.</Copy>}
+      {!creating && <Pending {...decks} />}
+      {!creating && !decks.error && !decks.loading && decks.data?.items.length === 0 && <Copy>Chưa tìm thấy bộ thẻ.</Copy>}
       {!creating &&
         !decks.loading &&
         decks.data?.items.map((item) => (

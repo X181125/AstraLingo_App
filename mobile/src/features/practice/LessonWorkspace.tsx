@@ -7,6 +7,7 @@ import { useAction } from '@/core/useAction';
 import { Section, Choice, Copy, Panel, Input, ActionNotice, Pending, Highlighted } from '@/ui/Learning';
 import { DiscoveryRow } from '@/ui/DiscoveryUI';
 import { Button } from '@/ui/UI';
+import { ConfirmButton } from '@/ui/ConfirmButton';
 import { Listen } from '@/ui/PracticeAudio';
 import { RelatedListening } from './RelatedListening';
 import { LanguageCoach } from './LanguageCoach';
@@ -317,8 +318,8 @@ function PassageWords({ id }: { id: number }) {
   return (
     <>
       <Panel>
-        <Input label="Word or phrase" value={word} onChangeText={setWord} />
-        <Input label="Meaning" value={meaning} onChangeText={setMeaning} />
+        <Input editable={!action.busy} label="Word or phrase" value={word} onChangeText={setWord} />
+        <Input editable={!action.busy} label="Meaning" value={meaning} onChangeText={setMeaning} />
         <Button
           label="Save word"
           disabled={!word.trim()}
@@ -339,12 +340,14 @@ function PassageWords({ id }: { id: number }) {
       {words.data?.map((w) => (
         <Panel key={w.id}>
           <Copy>
-            {w.surfaceForm} · {w.meaningNative}
+            {w.surfaceForm}{w.meaningNative ? ' · ' + w.meaningNative : ''}
           </Copy>
-          <Button
+          <ConfirmButton
             label="Remove word"
-            secondary
-            onPress={() =>
+            confirm="Confirm removal"
+            cancel="Keep word"
+            disabled={action.busy || words.loading}
+            onConfirm={() =>
               void action.run(async () => {
                 await api('/reading-saved-words/' + w.id, { method: 'DELETE', token });
                 words.reload();

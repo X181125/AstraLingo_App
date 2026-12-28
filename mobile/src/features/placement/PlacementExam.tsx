@@ -21,6 +21,8 @@ export function PlacementExam({ test, userId, onComplete }: {
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState(-1);
   const [text, setText] = useState('');
+  const [speakingBusy, setSpeakingBusy] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const saves = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
@@ -30,7 +32,8 @@ export function PlacementExam({ test, userId, onComplete }: {
     return () => { active = false; };
   }, [userId, test.version]);
   function save(next: Answers | null) {
-    saves.current = saves.current.then(() => storeAnswers(userId, test, next)).catch(() => undefined);
+    saves.current = saves.current.then(() => storeAnswers(userId, test, next))
+      .then(() => setSaveFailed(false), () => setSaveFailed(true));
   }
   function choose(id: string, option: number) {
     const updated = { ...answers, [id]: option };
@@ -46,7 +49,9 @@ export function PlacementExam({ test, userId, onComplete }: {
   const stimulus = group?.[0];
   const writing = page === groups.length;
   const title = page < 0 ? 'Kiểm tra đầu vào' : group ? stimulus.skill === 'READING' ? 'Đọc hiểu' : 'Nghe hiểu' : writing ? 'Viết' : 'Nói';
-  return <LearningScreen key={page} title={title} back>
+  return <LearningScreen key={page} title={title} back
+    onBack={page < 0 ? undefined : () => { if (!speakingBusy) setPage(page - 1); }}>
+    {saveFailed && <Copy>Chưa lưu được lựa chọn trên thiết bị. Giữ bài kiểm tra mở cho đến khi nộp.</Copy>}
     {!ready ? <ActivityIndicator color={c.purple} /> : page < 0 ? <>
       <Panel>
         <Section title="Tìm mốc bắt đầu">
@@ -71,7 +76,7 @@ export function PlacementExam({ test, userId, onComplete }: {
         {stimulus.passage && <Panel><Copy selectable>{stimulus.passage}</Copy></Panel>}
         {stimulus.audioUrl && <Listen audioUrl={stimulus.audioUrl} />}
         {group.map(q => <Section title={q.text} key={q.id}>
-          {q.options.map((option, index) => <Choice key={index} label={option} selected={answers[q.id] === index}
+          {q.options.map((option, index) => <Choice key={option} label={option} selected={answers[q.id] === index}
             onPress={() => choose(q.id, index)} />)}
         </Section>)}
         <Button label="Tiếp tục" icon="arrow-forward" disabled={group.some(q => answers[q.id] === undefined)}
@@ -86,8 +91,8 @@ export function PlacementExam({ test, userId, onComplete }: {
           onPress={() => setPage(page + 1)} />
       </>}
       {page === groups.length + 1 && <SpeakingSample prompt={test.speakingPrompt}
-        onSubmit={submit} onDefer={() => submit()} />}
-      <Button secondary label="Quay lại phần trước" onPress={() => setPage(page - 1)} />
+        onBusyChange={setSpeakingBusy} onSubmit={submit} onDefer={() => submit()} />}
+      <Button secondary label="Quay lại phần trước" disabled={speakingBusy} onPress={() => setPage(page - 1)} />
     </>}
   </LearningScreen>;
 }

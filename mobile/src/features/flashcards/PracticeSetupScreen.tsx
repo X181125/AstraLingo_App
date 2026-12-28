@@ -7,7 +7,8 @@ import { Button } from '@/ui/UI';
 import type { Deck, Page } from '@/models/learning';
 
 export default function PracticeSetup() {
-  const decks = useFocusedData<Page<Deck>>('/learn/decks?view=mine&limit=100');
+  const [page, setPage] = useState(1);
+  const decks = useFocusedData<Page<Deck>>('/learn/decks?view=mine&page=' + page);
   const [selected, select] = useState<string[]>([]),
     [mode, setMode] = useState<'front' | 'back'>('front'),
     [shuffle, setShuffle] = useState(false);
@@ -33,13 +34,15 @@ export default function PracticeSetup() {
             }
           />
         ))}
-        {decks.data?.items.length === 0 && (
+        {page > 1 && <Button label="Trang trước" secondary onPress={() => setPage(page - 1)} />}
+        {decks.data?.hasMore && <Button label="Trang sau" secondary onPress={() => setPage(page + 1)} />}
+        {page === 1 && decks.data?.items.length === 0 && (
           <Panel>
             <Copy>Create a word list to start practising.</Copy>
             <Button
               secondary
               label="Create Word List"
-              onPress={() => router.push('/study/flashcards/create_list')}
+              onPress={() => router.push('/flashcards?action=create')}
             />
           </Panel>
         )}
@@ -49,7 +52,7 @@ export default function PracticeSetup() {
       </Section>
       <Button
         label="Start Practice"
-        disabled={!selected.length}
+        disabled={decks.loading || !!decks.error || !selected.length}
         onPress={() =>
           router.push({
             pathname: '/study/flashcards/practice_session',

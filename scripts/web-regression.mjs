@@ -110,6 +110,13 @@ async function verifyLearning() {
     await button(page, 'Các bộ câu hỏi và lượt làm').click();
     await button(page, 'Bắt đầu làm bộ này').click();
     await button(page, 'Da Nang').click();
+    await page.route('**/api/reading-attempts/*/answers', route => route.abort(), { times: 1 });
+    await button(page, 'Quay lại').click();
+    await button(page, 'Thoát không lưu').waitFor();
+    await page.getByText('1 / 2 answered', { exact: true }).waitFor();
+    await button(page, 'Quay lại').click();
+    await page.getByRole('button', { name: /^Tiếp tục lượt / }).first().click();
+    await page.getByText('1 / 2 answered', { exact: true }).waitFor();
     await button(page, 'Plays badminton').click();
     await button(page, 'Nộp bộ câu hỏi').click();
     await page.getByRole('heading', { name: '2/2 câu đúng · 100/100' }).waitFor();
@@ -133,7 +140,12 @@ async function verifyLearning() {
       .getByLabel('Bài viết của bạn', { exact: true })
       .fill('I walk to class in the morning. I read at home after lunch.');
     await button(page, 'Lưu bản nháp').click();
+    await button(page, 'Tiếp tục bản nháp').waitFor();
+    const writing = page.getByLabel('Bài viết của bạn', { exact: true });
+    const revised = 'I walk to class in the morning. I enjoy reading stories after lunch.';
+    await writing.fill(revised);
     await button(page, 'Tiếp tục bản nháp').click();
+    assert.equal(await writing.inputValue(), revised, 'Reopening the same draft must not discard newer edits');
     await button(page, 'Nộp bài').click();
     await page.getByText('Đã nộp bài. Bạn có thể xem lại trong lịch sử.', { exact: true }).first().waitFor();
 
@@ -383,6 +395,10 @@ async function verifyPlacement() {
     await button(page, 'Làm bài kiểm tra đầu vào').click();
     const { questions } = (await (await exam).json()).data;
     await button(page, 'Bắt đầu kiểm tra').click();
+    await button(page, questions[0].options[0]).click();
+    await button(page, 'Quay lại').click();
+    await button(page, 'Tiếp tục bài đang làm').click();
+    assert.ok(await button(page, 'Tiếp tục').isDisabled());
     for (let index = 0; index < questions.length; index += 3) {
       if (index === 3) {
         await page.reload();
@@ -462,7 +478,103 @@ async function verifyPhoneFlows() {
   }
 }
 
+async function verifyRecovery() {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const go = path => page.goto(new URL(path, base).href);
+    const input = name => page.getByLabel(name, { exact: true });
+    const click = name => button(page, name).click();
+    await go('/login');
+    await input('Email').press('Enter');
+    await page.getByText('Nhập email và mật khẩu để tiếp tục nhé.').waitFor();
+    await page.getByRole('link', { name: 'Quên mật khẩu?' }).press('Enter');
+    await input('Email đã đăng ký').fill('invalid');
+    await input('Email đã đăng ký').press('Enter');
+    await page.getByText('Bạn nhập email hợp lệ nhé.').waitFor();
+    await register(page);
+
+    await go('/settings');
+    assert.equal(await input('Tên hiển thị').inputValue(), 'Web Regression');
+    await click('20 phút');
+    await click('Lưu hồ sơ');
+    await page.getByText('Đã lưu hồ sơ.').waitFor();
+    await go('/settings?section=theme');
+    await click('Tối');
+    const patch = page.waitForRequest(r => r.method() === 'PATCH' && r.url().endsWith('/account/profile'));
+    await click('Lưu hồ sơ');
+    assert.deepEqual((await patch).postDataJSON(), { appearance: 'dark' });
+    await page.getByText('Đã lưu hồ sơ.').waitFor();
+    await click('Quay lại');
+    await page.waitForURL('**/profile');
+    await click('Delete account');
+    await click('Hủy');
+    await page.waitForURL('**/profile');
+    await go('/onboarding?page=5');
+    await page.getByRole('radio', { name: '20 phút', checked: true }).waitFor();
+
+    await go('/practice/assessments');
+    await click('Chọn bài luyện');
+    await page.waitForURL('**/study/tools');
+    await go('/study/exam');
+    await page.route('**/api/exams/history', route => route.abort(), { times: 1 });
+    await click('Completed');
+    await button(page, 'Thử lại').waitFor();
+    assert.equal(await page.getByText('No matching exams.').count(), 0);
+    await click('Thử lại');
+    await page.getByText('No matching exams.').waitFor();
+
+    await go('/practice/english-first-steps-4');
+    const draft = 'My writing must survive a lost connection and a session refresh.';
+    await input('Bài viết của bạn').fill(draft);
+    const savePath = '**/api/study/lessons/english-first-steps-4/submission';
+    await page.route(savePath, route => route.abort(), { times: 1 });
+    await click('Lưu bản nháp');
+    await page.getByText(/Chưa kết nối được máy chủ/).first().waitFor();
+    assert.equal(await input('Bài viết của bạn').inputValue(), draft);
+    await page.route(savePath, route => route.fulfill({ status: 401, json: {} }), { times: 1 });
+    await click('Lưu bản nháp');
+    await page.getByText('Đã lưu bản nháp.').first().waitFor();
+    assert.equal(await input('Bài viết của bạn').inputValue(), draft);
+    await page.reload();
+    await click('Tiếp tục bản nháp');
+    assert.equal(await input('Bài viết của bạn').inputValue(), draft);
+
+    await go('/flashcards?action=create');
+    await input('Tên bộ thẻ').fill('Private list');
+    await click('Tạo bộ thẻ');
+    await input('Mặt trước').fill('tree');
+    await input('Mặt sau').fill('cây');
+    await click('Thêm thẻ');
+    await click('Xóa thẻ');
+    await click('Giữ thẻ');
+    await page.getByText('tree · cây', { exact: true }).waitFor();
+    await go('/flashcards');
+    await click('Explore');
+    await input('Tìm bộ thẻ công khai').fill(randomUUID());
+    await click('Tìm kiếm');
+    await page.getByText('Chưa tìm thấy bộ thẻ.').waitFor();
+    await click('My Lists');
+    await page.getByText('Private list · 1 thẻ').waitFor();
+    await click('Practice');
+    await click('Private list');
+    await click('Start Practice');
+    await click('Show answer');
+    await click('again');
+    await click('Show answer');
+    await click('good');
+    await page.getByText('1 card reviewed').waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS: keyboard auth, profile restoration, back and cancel, retry, draft recovery and flashcard review');
+  } finally {
+    await context.close();
+  }
+}
+
 try {
+  await verifyRecovery();
   await verifyPlacement();
   await verifyLogout();
   await verifyLevelSearch();

@@ -41,7 +41,7 @@ export default function Explain() {
           })
         }
       />
-      {result && (
+      {result && result.word === input.trim() && (
         <Panel>
           <Copy selectable>{result.meaning}</Copy>
           <Button

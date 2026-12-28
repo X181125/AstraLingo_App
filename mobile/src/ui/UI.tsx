@@ -59,6 +59,8 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      aria-busy={!!loading}
+      accessibilityState={{ busy: !!loading, disabled: !!(loading || disabled) }}
       disabled={loading || disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -108,7 +110,7 @@ export function Field({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           secureTextEntry={password && !visible}
-          style={[s.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}
+          style={s.input}
         />
         {password && (
           <Pressable
@@ -127,7 +129,7 @@ export function Field({
 export function Notice({ message, success = false }: { message: string; success?: boolean }) {
   if (!message) return null;
   return (
-    <View accessibilityLiveRegion="polite" style={[s.notice, success && { backgroundColor: '#EDF5EE' }]}>
+    <View accessibilityRole={success ? undefined : 'alert'} accessibilityLiveRegion="polite" style={[s.notice, success && { backgroundColor: '#EDF5EE' }]}>
       <Ionicons
         name={success ? 'checkmark-circle-outline' : 'alert-circle-outline'}
         size={20}
@@ -137,13 +139,25 @@ export function Notice({ message, success = false }: { message: string; success?
     </View>
   );
 }
+function AuthForm({ children, submit }: React.PropsWithChildren<{ submit?: () => void }>) {
+  if (Platform.OS !== 'web' || !submit) return <>{children}</>;
+  return (
+    <form noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
+      {children}
+      {/* React Native Web renders Pressable as type="button". Enable implicit Enter submission. */}
+      <button type="submit" hidden />
+    </form>
+  );
+}
+
 export function AuthShell({
   children,
   title,
   subtitle,
   back,
   kind,
-}: React.PropsWithChildren<{ title: string; subtitle?: string; kind?: string; back?: () => void }>) {
+  submit,
+}: React.PropsWithChildren<{ title: string; subtitle?: string; kind?: string; back?: () => void; submit?: () => void }>) {
   const page = !back ? 'Đăng nhập' : kind === 'reset' ? 'Khôi phục tài khoản' : 'Đăng ký';
   return (
     <SafeAreaView style={s.authScreen}>
@@ -159,7 +173,7 @@ export function AuthShell({
               <Ionicons name="arrow-back" size={22} color="white" />
             </Pressable>
           )}
-          <Text style={s.authLabel}>
+          <Text accessibilityRole={title ? undefined : 'header'} style={s.authLabel}>
             {page}
           </Text>
         </View>
@@ -172,7 +186,7 @@ export function AuthShell({
             <View style={s.authBrand}><Brand /></View>
             {!!title && <Text accessibilityRole="header" style={[s.authTitle, !subtitle && { marginBottom: 20 }]}>{title}</Text>}
             {!!subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
-            {children}
+            <AuthForm submit={submit}>{children}</AuthForm>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -6,6 +6,7 @@ import { ExternalLink } from "@/ui/external-link";
 import { createExamApi, requiresLogin, type Attempt, type ExamSummary } from "./exams";
 import { API_URL as API_BASE_URL } from "@/core/api";
 import { router, useLocalSearchParams } from "expo-router";
+import { usePauseOnBlur } from '@/core/usePauseOnBlur';
 import { useAudioPlayer } from "expo-audio";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, StyleSheet } from "react-native";
@@ -17,7 +18,16 @@ import { colors, heading, useAppColors } from "@/ui/theme";
 
 function Recording({path}: { path: string }) {
   const player = useAudioPlayer(path.startsWith("https://") ? path : API_BASE_URL.replace(/\/api\/?$/, "") + path);
-  return <Button label="Play recording" onPress={async () => { await player.seekTo(0); player.play(); }} />;
+  const [error, setError] = useState(false);
+  usePauseOnBlur(player);
+  return <>
+    <Button label="Play recording" onPress={async () => {
+      setError(false);
+      try { await player.seekTo(0); player.play(); }
+      catch { setError(true); }
+    }} />
+    {error && <Copy>Unable to play this recording. Try again.</Copy>}
+  </>;
 }
 
 export default function ExamPage() {
@@ -87,11 +97,21 @@ export default function ExamPage() {
       act(() => examApi.attempt(attempt.id));
     }
   }, [attempt, remaining, busy, act]);
+  function answer(index: number, choice: number) {
+    if (!attempt || attempt.submittedAt || !remaining) return;
+    void act(async () => {
+      const saved = await examApi.answer(attempt.id, index, choice, attempt.revision);
+      if (!saved.submittedAt && saved.answers[index] !== choice) {
+        setError('This attempt changed elsewhere. Your last choice was not saved. Select it again.');
+      }
+      return saved;
+    });
+  }
   const finished = !!attempt?.submittedAt;
   const answered = attempt?.answers.filter(x => x >= 0).length ?? 0;
   const isQuiz = mini === "1" || (!!exam && !exam.paper);
   return <SafeAreaView style={s.screen}><ScrollView contentContainerStyle={[s.body,attempt?.paper && {maxWidth:1160}]}>
-    <QuizHeader title={isQuiz ? "Mini Quiz" : "Online Exam"} onBack={() => router.replace(isQuiz ? "/study/exam?mini=1" : "/study/exam")} />
+    <QuizHeader title={isQuiz ? "Mini Quiz" : "Online Exam"} onBack={() => router.canDismiss() ? router.back() : router.replace(isQuiz ? "/study/exam?mini=1" : "/study/exam")} />
     <View style={s.banner}>
       <Feather name={finished ? "award" : "book-open"} size={28} color="#FFD875" />
       <Text style={s.bannerTitle}>{exam?.title ?? "Online Exam"}</Text>
@@ -109,7 +129,7 @@ export default function ExamPage() {
     {!!error && <View style={s.panel}><Text accessibilityRole="alert" style={{color:c.error}}>{error}</Text>
       {login ? <Button label="Log in" onPress={() => router.replace("/login")} />
         : <Button label="Try again" onPress={() => setReload(v => v+1)} />}</View>}
-    {!error && !exam && <Copy>Loading exam…</Copy>}
+    {!error && (!exam || (mini !== '1' && attemptId && !attempt)) && <Copy>Loading exam…</Copy>}
     {mini === "1" && exam && !attempt && !error && <Copy>Preparing your quiz…</Copy>}
     {mini !== "1" && exam && !attempt && !attemptId && <View style={s.panel}>
       <Text style={s.title}>{exam.paper ? "Reading and Writing answer sheet" : "Before you start"}</Text>
@@ -129,7 +149,7 @@ export default function ExamPage() {
       </View>
       {(attempt.passage || attempt.audio) && <View style={s.panel}>{!!attempt.passage && <Text style={s.passage}>{attempt.passage}</Text>}{attempt.audio && <Recording path={attempt.audio} />}</View>}
       {attempt.paper ? <PaperSheet key={attempt.id} attempt={attempt} disabled={busy || remaining === 0}
-        onAnswer={(index,choice) => act(() => examApi.answer(attempt.id,index,choice,attempt.revision))} /> : attempt.questions.map((q, i) => <View key={i} style={s.panel}>
+        onAnswer={answer} /> : attempt.questions.map((q, i) => <View key={i} style={s.panel}>
         {q.recording && <View style={{gap:6}}>
           <Recording path={q.recording.audio} />
           <ExternalLink style={s.link} href={q.recording.sourceUrl as `https://${string}`}>Recording credits · Wikimedia Commons</ExternalLink>
@@ -139,7 +159,7 @@ export default function ExamPage() {
         <Text style={s.title}>{i+1}. {q.prompt}</Text>
         {q.options.map((option, n) => <Pressable key={n} accessibilityRole="radio" aria-checked={attempt.answers[i]===n} accessibilityState={{checked:attempt.answers[i]===n}}
           disabled={finished || busy || remaining === 0} style={[s.option, attempt.answers[i]===n && s.selected]}
-          onPress={() => act(() => examApi.answer(attempt.id, i, n, attempt.revision))}>
+          onPress={() => answer(i, n)}>
           <View style={[s.letter,attempt.answers[i]===n && {backgroundColor:"#0961F5"}]}><Text style={{fontWeight:"600",color:attempt.answers[i]===n ? "white" : c.purpleDark}}>{String.fromCharCode(65+n)}</Text></View><Text style={{flex:1,color:c.ink,fontSize:15}}>{option}</Text></Pressable>)}
         {finished && <><Copy>Your answer: {q.options[attempt.answers[i]] ?? "Unanswered"}</Copy>
           <Text style={s.link}>Correct answer: {q.options[q.correct!]}</Text>{!!q.explanation && <Copy>{q.explanation}</Copy>}</>}
@@ -147,7 +167,7 @@ export default function ExamPage() {
       {finished ? <Button label="View exam history" onPress={() => router.push("/study/exam/history")} /> :
         confirmSubmit ? <View style={s.panel}><Text style={s.title}>Submit with {attempt.questions.length-answered} unanswered?</Text>
           <Button label="Submit now" disabled={busy} onPress={() => act(() => examApi.submit(attempt.id))}/>
-          <Button secondary label="Keep working" onPress={() => setConfirmSubmit(false)}/></View> :
+          <Button secondary disabled={busy} label="Keep working" onPress={() => setConfirmSubmit(false)}/></View> :
         <Button label="Submit exam" disabled={busy} onPress={() => answered === attempt.questions.length ? act(() => examApi.submit(attempt.id)) : setConfirmSubmit(true)} />}
     </>}
   </ScrollView></SafeAreaView>;

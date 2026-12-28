@@ -28,6 +28,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   const [loading, setLoading] = useState(true), [connectionError, setConnectionError] = useState(''), [attempt, setAttempt] = useState(0);
   const revision = useRef(0), currentToken = useRef<string | null>(null);
   const currentRefresh = useRef<string | undefined>(undefined);
+  const previousToken = useRef<string | null>(null);
   const refreshing = useRef<{ token: string; promise: Promise<string | null> } | undefined>(undefined);
   const storageClearPending = useRef(false);
   const storageQueue = useRef<Promise<unknown>>(Promise.resolve());
@@ -40,6 +41,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     const version = ++revision.current;
     storageClearPending.current = true;
     currentToken.current = null;
+    previousToken.current = null;
     const refreshToken = currentRefresh.current;
     currentRefresh.current = undefined;
     setToken(null); setUser(null); setLoading(true); setConnectionError('');
@@ -53,27 +55,32 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     }
     if (refreshToken) void directApi('/auth/logout', { method: 'POST', body: { refreshToken } }).catch(() => undefined);
   }
-  async function saveSession(result: Session, version: number) {
+  async function saveSession(result: Session, version: number, rotatedFrom: string | null = null) {
     if (version !== revision.current) return false;
     const { token, refreshToken } = result;
     await store(() => version === revision.current ? storage.set(JSON.stringify({ token, refreshToken })) : Promise.resolve());
     if (version !== revision.current) return false;
     storageClearPending.current = false;
+    previousToken.current = rotatedFrom;
     currentToken.current = token;
     currentRefresh.current = refreshToken;
     setToken(token); setUser(result.user); setConnectionError('');
     return true;
   }
   useEffect(() => useSessionRefresh(async failedToken => {
-    if (currentToken.current !== failedToken) return null;
+    // Another request may already have rotated this session while its siblings were in flight.
+    if (currentToken.current !== failedToken) return previousToken.current === failedToken ? currentToken.current : null;
     if (refreshing.current?.token === failedToken) return refreshing.current.promise;
     const refreshToken = currentRefresh.current;
-    if (!refreshToken) return null;
+    if (!refreshToken) {
+      await logout();
+      return null;
+    }
     const version = revision.current;
     const promise = (async () => {
       try {
         const session = await directApi<Session>('/auth/refresh', { method: 'POST', body: { refreshToken } });
-        if (await saveSession(session, version)) return session.token;
+        if (await saveSession(session, version, failedToken)) return session.token;
         if (session.refreshToken) void directApi('/auth/logout', { method: 'POST', body: { refreshToken: session.refreshToken } }).catch(() => undefined);
         return null;
       } catch (error) {
@@ -101,7 +108,14 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         const saved = await store(() => storage.get()) as string | null;
         if (saved) {
           // Versions before refresh tokens stored only the JWT.
-          const pair: Tokens = saved.startsWith('{') ? JSON.parse(saved) : { token: saved };
+          let pair: Tokens;
+          try {
+            pair = saved.startsWith('{') ? JSON.parse(saved) : { token: saved };
+            if (typeof pair.token !== 'string' || !pair.token ||
+                (pair.refreshToken != null && typeof pair.refreshToken !== 'string')) throw new Error();
+          } catch {
+            throw new ApiError('Phiên đăng nhập đã hỏng. Vui lòng đăng nhập lại.', 401);
+          }
           try {
             const me = await directApi<User>('/auth/me', { token: pair.token });
             if (valid()) {

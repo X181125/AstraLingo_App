@@ -1,6 +1,6 @@
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './typography';
 import type { Skill } from '@/models/learning';
 import { heading, useAppColors } from './theme';
@@ -82,7 +82,7 @@ export function SearchBox({
         returnKeyType="search"
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[s.searchInput, { color: c.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}
+        style={[s.searchInput, { color: c.ink }]}
       />
       {!!value && (
         <Pressable
@@ -117,6 +117,7 @@ export function Segments<T extends string>({
             key={item.id}
             accessibilityRole="button"
             accessibilityLabel={item.label}
+            aria-pressed={active}
             accessibilityState={{ selected: active }}
             onPress={() => onChange(item.id)}
             style={[s.segment, active && { backgroundColor: c.white }]}

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, View } from 'react-native';
 import { Text } from '@/ui/typography';
 import { useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -72,14 +72,10 @@ export default function Profile() {
           <Text style={{ fontFamily: heading, fontSize: 22, color: c.ink }}>{auth.user?.name}</Text>
           <Text style={{ color: c.muted }}>{auth.user?.email}</Text>
         </View>
-        <Ionicons
-          accessibilityRole="button"
-          accessibilityLabel="Chỉnh sửa hồ sơ"
-          onPress={() => router.push('/settings')}
-          name="create-outline"
-          size={25}
-          color={c.ink}
-        />
+        <Pressable accessibilityRole="button" accessibilityLabel="Chỉnh sửa hồ sơ"
+          hitSlop={12} onPress={() => router.push('/settings')}>
+          <Ionicons name="create-outline" size={25} color={c.ink} />
+        </Pressable>
       </View>
       <StudyProgress />
       <DiscoveryRow icon="compass-outline" title="Kiểm tra đầu vào"
@@ -110,25 +106,25 @@ export default function Profile() {
           title="Learning language"
           detail="English"
           icon="language-outline"
-          onPress={() => router.push('/profile/language-options')}
+          onPress={() => router.push('/settings?section=language')}
         />
         <DiscoveryRow
           plain
           title="Change theme"
           icon="sunny-outline"
-          onPress={() => router.push('/profile/change-theme')}
+          onPress={() => router.push('/settings?section=theme')}
         />
         <DiscoveryRow
           plain
           title="Delete account"
           icon="trash-outline"
-          onPress={() => router.push('/profile/delete-account')}
+          onPress={() => router.push('/settings?section=delete')}
         />
         <DiscoveryRow
           plain
           title="Support center"
           icon="help-buoy-outline"
-          onPress={() => router.push('/profile/support-center')}
+          onPress={() => router.push('/settings?section=support')}
         />
         <DiscoveryRow
           plain

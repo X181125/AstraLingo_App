@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '@/ui/typography';
-import { Redirect, router } from 'expo-router';
+import { Link, Redirect, router } from 'expo-router';
 import { AuthShell, Button, Field, Notice, s } from '@/ui/UI';
 import { useAuth } from '@/core/auth';
 import { colors as c } from '@/ui/theme';
@@ -17,7 +17,7 @@ export default function Register() {
     [error, setError] = useState('');
   if (auth.user) return <Redirect href="/onboarding" />;
   async function submit() {
-    if (busy) return;
+    if (busy || auth.loading) return;
     const name = [first.trim(), last.trim()].filter(Boolean).join(' ');
     if (
       name.length > 60 ||
@@ -36,7 +36,6 @@ export default function Register() {
     setError('');
     try {
       await auth.register(name.trim(), email.trim(), password);
-      router.replace('/onboarding');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -44,7 +43,7 @@ export default function Register() {
     }
   }
   return (
-    <AuthShell title="" subtitle="" back={() => router.replace('/login')}>
+    <AuthShell title="" submit={submit} back={() => router.replace('/login')}>
       <View style={{ gap: 17 }}>
         <Field
           label="First Name"
@@ -102,13 +101,13 @@ export default function Register() {
           editable={!busy}
         />
         <Notice message={error} />
-        <Button label="Tạo tài khoản" icon="arrow-forward" loading={busy} onPress={submit} />
+        <Button label="Tạo tài khoản" icon="arrow-forward" loading={busy || auth.loading} onPress={submit} />
       </View>
       <View style={s.centerRow}>
         <Text style={{ color: c.muted, fontSize: 13 }}>Đã có tài khoản?</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.replace('/login')}>
+        <Link href="/login" replace disabled={busy}>
           <Text style={s.link}>Đăng nhập</Text>
-        </Pressable>
+        </Link>
       </View>
     </AuthShell>
   );

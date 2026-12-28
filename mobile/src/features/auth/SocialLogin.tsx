@@ -7,7 +7,7 @@ import { useAction } from '@/core/useAction';
 
 type Provider = 'google' | 'facebook';
 type Flow = { id: string; proof: string; url: string };
-export function SocialLogin() {
+export function SocialLogin({ disabled }: { disabled?: boolean }) {
   const action = useAction();
   const [providers, setProviders] = useState<Provider[]>([]);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function SocialLogin() {
   if (!providers.length) return null;
   return <View style={{ marginTop: 18, gap: 10 }}>
     {providers.map(network => <Button key={network} label={network === 'google' ? 'Tiếp tục với Google' : 'Tiếp tục với Facebook'}
-      disabled={action.busy} secondary onPress={() => void action.run(async () => {
+      disabled={disabled || action.busy} secondary onPress={() => void action.run(async () => {
         const platform = Platform.OS === 'web' ? 'web' : 'native';
         const flow = await api<Flow>('/auth/social/start', { method: 'POST', body: { network, platform } });
         await saveOrigin({ id: flow.id, proof: flow.proof });

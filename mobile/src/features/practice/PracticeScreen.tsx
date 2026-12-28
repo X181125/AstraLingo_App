@@ -22,6 +22,7 @@ import {
 } from '@/ui/Learning';
 import { Listen, Recorder } from '@/ui/PracticeAudio';
 import { Button } from '@/ui/UI';
+import { ConfirmButton } from '@/ui/ConfirmButton';
 import { api } from '@/core/api';
 import { uploadRecording, type Recording } from '@/core/audio';
 import { useAuth } from '@/core/auth';
@@ -68,7 +69,12 @@ export function PracticeContent({
 }) {
   const { panel, from } = useLocalSearchParams<{ panel?: string; from?: string }>();
   const guided = from === 'journey';
-  const [section, setSection] = useState(initialPanel ?? panel ?? (guided ? 'practice' : 'overview'));
+  const requested = initialPanel ?? panel;
+  const objective = ['READING', 'LISTENING'].includes(lesson.contentType);
+  const [section, setSection] = useState(
+    requested && (['overview', 'practice', 'history', 'review', 'result', 'submission'].includes(requested) ||
+      (objective && requested === 'notes')) ? requested : guided ? 'practice' : 'overview',
+  );
   const overview = section === 'overview';
   const auth = useAuth();
   const action = useAction();
@@ -86,6 +92,7 @@ export function PracticeContent({
   const [autoSpeakingFeedback, setAutoSpeakingFeedback] = useState(true);
   const [generatingFeedback, setGeneratingFeedback] = useState(false);
   const [draftId, setDraftId] = useState<string>();
+  const [dirty, setDirty] = useState(false);
   const [kind, setKind] = useState<Annotation['kind']>('HIGHLIGHT');
   const [quote, setQuote] = useState('');
   const [note, setNote] = useState('');
@@ -94,7 +101,6 @@ export function PracticeContent({
   const [report, setReport] = useState(false);
   const [reason, setReason] = useState('');
   const c = useAppColors();
-  const objective = ['READING', 'LISTENING'].includes(lesson.contentType);
   const writing = lesson.contentType === 'WRITING';
   const speaking = lesson.contentType === 'SPEAKING';
   const owned = lesson.ownerId === auth.user?.id;
@@ -109,16 +115,19 @@ export function PracticeContent({
   React.useEffect(() => {
     if (!initialPanel || !attempts.data) return;
     const row = attemptId
-      ? attempts.data.find((a) => String(a.publicId) === attemptId || a.id === attemptId)
+      ? attempts.data.find(a => String(a.publicId) === attemptId || a.id === attemptId)
       : ['result', 'review', 'submission'].includes(initialPanel)
-        ? attempts.data.find((a) => a.state !== 'DRAFT')
+        ? attempts.data.find(a => a.state !== 'DRAFT')
         : undefined;
-    if (row) setSelected((current) => !current || current.id === row.id ? row : current);
+    if (row && row.state !== 'DRAFT') setSelected(current => !current || current.id === row.id ? row : current);
   }, [attempts.data, initialPanel, attemptId]);
   function selectAttempt(item: Attempt) {
     setSelected(item);
     if (item.state !== 'DRAFT') return;
+    if (!overview) setSection('practice');
+    if (draftId === item.id) return;
     setDraftId(item.id);
+    setDirty(false);
     setText(item.response.text ?? '');
     setAudio(undefined);
     setAudioId(item.response.audioId);
@@ -148,6 +157,7 @@ export function PracticeContent({
     attempts.reload();
     setSelected(data);
     setDraftId(submit ? undefined : data.id);
+    setDirty(false);
     if (!submit && !draftId && uploaded) setAudio(undefined);
     if (submit) {
       setText('');
@@ -180,10 +190,11 @@ export function PracticeContent({
           label={(s) =>
             ({ overview: 'Toàn bài', practice: 'Làm bài', history: 'Lịch sử', notes: 'Ghi chú' })[s] ?? s
           }
+          disabled={action.busy || recording}
           onChange={setSection}
         />
       )}
-      {(overview || (guided && section === 'practice')) && (
+      {(overview || section === 'practice') && (
         <Section
           title={
             objective ? (lesson.contentType === 'READING' ? 'Bài đọc' : 'Âm thanh và transcript') : 'Đề bài'
@@ -232,7 +243,7 @@ export function PracticeContent({
       )}
       {(overview || section === 'practice') && objective && published && lesson.questions.length > 0 && (
         <Section title="Bài đánh giá">
-          <Questions questions={lesson.questions} selections={answers} onChange={setAnswers} />
+          <Questions questions={lesson.questions} selections={answers} onChange={setAnswers} disabled={action.busy} />
           <Button
             label="Nộp đáp án"
             loading={action.busy}
@@ -263,7 +274,11 @@ export function PracticeContent({
                 label="Bài viết của bạn"
                 multiline
                 value={text}
-                onChangeText={setText}
+                onChangeText={value => {
+                  setText(value);
+                  const saved = attempts.data?.find(item => item.id === draftId)?.response.text;
+                  setDirty(value !== (saved ?? ''));
+                }}
                 maxLength={15_000}
                 editable={!action.busy}
               />
@@ -281,6 +296,7 @@ export function PracticeContent({
                 onRecorded={(recording) => {
                   setAudio(recording);
                   setAudioId(undefined);
+                  setDirty(true);
                 }}
               />
               {!!audioId && !audio && <Listen key={audioId} audioId={audioId} />}
@@ -298,7 +314,7 @@ export function PracticeContent({
             label="Lưu bản nháp"
             secondary
             loading={action.busy}
-            disabled={recording || (!draftId && !text.trim() && !audio && !audioId)}
+            disabled={recording || (writing ? !text.trim() : !audio && !audioId)}
             onPress={() => void action.run(() => save(false))}
           />
           <Button
@@ -326,20 +342,19 @@ export function PracticeContent({
                         : item.score != null && speaking ? `${item.score}/100 · AI · Chờ giáo viên chấm` : 'Chờ giáo viên chấm'
                       : item.score == null ? 'Đã nộp, chờ chấm' : `${item.score}/100`}
                 </Copy>
-                <Button
-                  secondary
-                  label={item.state === 'DRAFT' ? 'Tiếp tục bản nháp' : 'Xem bài làm'}
-                  onPress={() => {
-                    selectAttempt(item);
-                    if (item.state === 'DRAFT' && !overview) setSection('practice');
-                  }}
-                />
+                {item.state === 'DRAFT' && dirty && draftId !== item.id ? (
+                  <ConfirmButton label="Tiếp tục bản nháp" confirm="Bỏ thay đổi chưa lưu và mở bản nháp"
+                    disabled={action.busy || recording} onConfirm={() => selectAttempt(item)} />
+                ) : (
+                  <Button secondary label={item.state === 'DRAFT' ? 'Tiếp tục bản nháp' : 'Xem bài làm'}
+                    disabled={action.busy || recording} onPress={() => selectAttempt(item)} />
+                )}
                 {!objective && item.state !== 'DRAFT' && (
                   <Button
                     secondary
                     label={writing ? 'Viết lại từ bài này' : 'Luyện lại từ bản ghi này'}
                     icon="copy-outline"
-                    disabled={action.busy}
+                    disabled={action.busy || recording}
                     onPress={() =>
                       void action.run(async () => {
                         await api(
@@ -397,7 +412,7 @@ export function PracticeContent({
                     onPress={() => void action.run(() => scoreAttempt(selected.id))}
                   />
                 ) : !official && (
-                  <Copy>Máy chủ cần cấu hình dịch vụ AI để chấm bài.</Copy>
+                  <Copy>Chấm thử bằng AI chưa khả dụng. Giáo viên vẫn có thể chấm bài.</Copy>
                 ))}
               {selected.feedback &&
                 ('details' in selected.feedback ? (
@@ -422,13 +437,14 @@ export function PracticeContent({
       {(overview || section === 'notes') && objective && (
         <>
           <Section title="Ghi chú và dấu trang">
-            <Choices values={markTypes} value={kind} label={(item) => markName[item]} onChange={setKind} />
+            <Choices disabled={action.busy} values={markTypes} value={kind} label={(item) => markName[item]} onChange={setKind} />
             {kind !== 'BOOKMARK' && (
-              <Input label="Đoạn trích nguyên văn" value={quote} onChangeText={setQuote} maxLength={500} />
+              <Input editable={!action.busy} label="Đoạn trích nguyên văn" value={quote} onChangeText={setQuote} maxLength={500} />
             )}
             {kind === 'NOTE' && (
               <Input
                 label="Nội dung ghi chú"
+                editable={!action.busy}
                 multiline
                 value={note}
                 onChangeText={setNote}
@@ -438,7 +454,7 @@ export function PracticeContent({
             <Button
               label="Lưu đánh dấu"
               secondary
-              disabled={action.busy}
+              disabled={action.busy || (kind === 'HIGHLIGHT' && !quote.trim()) || (kind === 'NOTE' && !note.trim())}
               onPress={() =>
                 void action.run(async () => {
                   await api(path + '/annotations', {
@@ -465,11 +481,11 @@ export function PracticeContent({
                   {item.quote ? ` · ${item.quote}` : ''}
                 </Copy>
                 {!!item.note && <Copy>{item.note}</Copy>}
-                <Button
+                <ConfirmButton
                   label="Bỏ đánh dấu"
-                  secondary
-                  disabled={action.busy}
-                  onPress={() =>
+                  confirm="Xác nhận bỏ đánh dấu"
+                  disabled={action.busy || marks.loading}
+                  onConfirm={() =>
                     void action.run(async () => {
                       await api(`/study/annotations/${item.id}`, { token: auth.token, method: 'DELETE' });
                       marks.reload();
@@ -480,8 +496,8 @@ export function PracticeContent({
             ))}
           </Section>
           <Section title="Lưu từ vựng">
-            <Input label="Từ hoặc cụm từ" value={word} onChangeText={setWord} maxLength={120} />
-            <Input label="Nghĩa (không bắt buộc)" value={meaning} onChangeText={setMeaning} maxLength={500} />
+            <Input editable={!action.busy} label="Từ hoặc cụm từ" value={word} onChangeText={setWord} maxLength={120} />
+            <Input editable={!action.busy} label="Nghĩa (không bắt buộc)" value={meaning} onChangeText={setMeaning} maxLength={500} />
             <Button
               label="Thêm vào từ đã lưu"
               secondary

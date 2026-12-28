@@ -14,16 +14,25 @@ const appearanceLabel = { light: 'Sáng', dark: 'Tối', system: 'Theo thiết b
 
 export default function Settings() {
   const { section } = useLocalSearchParams<{ section?: string }>();
+  const { user } = useAuth();
+  if (!user) return <LearningScreen title="Edit Profile" back />;
+  return <SettingsForm key={`${user.id}:${section}`} section={section} user={user} />;
+}
+
+function SettingsForm({ section, user }: { section?: string; user: User }) {
   const auth = useAuth();
   const update = useAction();
   const remove = useAction();
-  const [name, setName] = useState(auth.user?.name ?? '');
-  const [nativeLang, setNativeLang] = useState(auth.user?.nativeLang ?? 'vi');
+  const [editedName, setName] = useState<string>();
+  const [editedLanguage, setNativeLang] = useState<string>();
   const [chosenLevel, setChosenLevel] = useState<string>();
-  const [appearance, setAppearance] = useState<(typeof appearances)[number]>(
-    auth.user?.preferences?.appearance ?? 'light',
-  );
-  const [minutes, setMinutes] = useState(auth.user?.preferences?.dailyMinutes ?? 10);
+  const [editedTheme, setAppearance] = useState<(typeof appearances)[number]>();
+  const [editedMinutes, setMinutes] = useState<number>();
+  const name = editedName ?? user.name;
+  const nativeLang = editedLanguage ?? user.nativeLang;
+  const appearance = editedTheme ?? user.preferences?.appearance ?? 'light';
+  const minutes = editedMinutes ?? user.preferences?.dailyMinutes ?? 10;
+  const editName = section !== 'theme' && section !== 'language';
   const [showDelete, setShowDelete] = useState(section === 'delete');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -42,9 +51,9 @@ export default function Settings() {
     >
       {section !== 'delete' && section !== 'support' && (
         <Section title="Thông tin cá nhân">
-          {section !== 'theme' && section !== 'language' && (
+          {editName && (
             <>
-              <Input label="Tên hiển thị" value={name} onChangeText={setName} maxLength={60} />
+              <Input label="Tên hiển thị" value={name} editable={!update.busy} onChangeText={setName} maxLength={60} />
               <Copy>{auth.user?.email}</Copy>
             </>
           )}
@@ -52,15 +61,17 @@ export default function Settings() {
             <>
               <Copy>Ngôn ngữ mẹ đẻ</Copy>
               <Choices
+                disabled={update.busy}
                 values={languages}
                 value={nativeLang}
                 label={(item) => languageName[item]}
                 onChange={setNativeLang}
               />
               <Copy>Trình độ tiếng Anh</Copy>
-              <Choices values={levels} value={chosenLevel ?? auth.user?.level ?? 'A1'} onChange={setChosenLevel} />
+              <Choices disabled={update.busy} values={levels} value={chosenLevel ?? auth.user?.level ?? 'A1'} onChange={setChosenLevel} />
               <Copy>Thời gian học mỗi ngày</Copy>
               <Choices
+                disabled={update.busy}
                 values={[5, 10, 15, 20, 30]}
                 value={minutes}
                 label={(item) => `${item} phút`}
@@ -72,6 +83,7 @@ export default function Settings() {
             <>
               <Copy>Giao diện</Copy>
               <Choices
+                disabled={update.busy}
                 values={appearances}
                 value={appearance}
                 label={(item) => appearanceLabel[item]}
@@ -83,21 +95,30 @@ export default function Settings() {
           <Button
             label="Lưu hồ sơ"
             loading={update.busy}
-            disabled={name.trim().length < 2 || remove.busy}
+            disabled={(editName && name.trim().length < 2) || remove.busy}
             onPress={() =>
               void update.run(async () => {
-                const user = await api<User>('/account/profile', {
+                const saved = await api<User>('/account/profile', {
                   token: auth.token,
                   method: 'PATCH',
-                  body: { name, nativeLang, ...(chosenLevel && { level: chosenLevel, confirmLevel: true }), appearance, dailyMinutes: minutes },
+                  body: {
+                    ...(editName && { name: name.trim() }),
+                    ...(section !== 'theme' && { nativeLang, dailyMinutes: minutes }),
+                    ...(chosenLevel && chosenLevel !== user.level && { level: chosenLevel, confirmLevel: true }),
+                    ...(section !== 'language' && { appearance }),
+                  },
                 });
-                auth.updateUser(user);
+                auth.updateUser(saved);
+                setName(undefined);
+                setNativeLang(undefined);
+                setMinutes(undefined);
+                setAppearance(undefined);
                 setChosenLevel(undefined);
                 update.setSuccess('Đã lưu hồ sơ.');
               })
             }
           />
-          <Button label="Thiết lập lại mục tiêu học" secondary onPress={() => router.push('/onboarding')} />
+          <Button label="Thiết lập lại mục tiêu học" secondary disabled={update.busy || remove.busy} onPress={() => router.push('/onboarding')} />
         </Section>
       )}
       {(!section || section === 'support') && (
@@ -120,10 +141,11 @@ export default function Settings() {
                 label="Mật khẩu"
                 secureTextEntry
                 value={password}
+                editable={!remove.busy}
                 onChangeText={setPassword}
                 autoComplete="current-password"
               />
-              <Input label="Nhập XÓA để xác nhận" value={confirmation} onChangeText={setConfirmation} />
+              <Input label="Nhập XÓA để xác nhận" value={confirmation} editable={!remove.busy} onChangeText={setConfirmation} />
               <ActionNotice action={remove} />
               <Button
                 label="Xóa tài khoản và dữ liệu"
@@ -138,7 +160,6 @@ export default function Settings() {
                       timeoutMs: 60_000,
                     });
                     await auth.logout();
-                    router.replace('/login');
                   })
                 }
               />
@@ -147,6 +168,11 @@ export default function Settings() {
                 secondary
                 disabled={remove.busy}
                 onPress={() => {
+                  if (section === 'delete') {
+                    if (router.canDismiss()) router.back();
+                    else router.replace('/profile');
+                    return;
+                  }
                   setShowDelete(false);
                   setPassword('');
                   setConfirmation('');

@@ -20,7 +20,7 @@ export default function FlashcardLink() {
     deckIds?: string;
     total?: string;
   }>();
-  const parts = Array.isArray(raw) ? raw : raw.split('/');
+  const parts = Array.isArray(raw) ? raw : (raw ?? '').split('/');
   const screen = parts[0];
   const lookup = screen === 'edit_flashcard' && !deckId && !!id;
   const cards = useFocusedData<{ id: number; deckId: number }[]>(lookup ? '/flashcards' : null);
@@ -47,7 +47,7 @@ export default function FlashcardLink() {
     return (
       <LearningScreen title="Session Completed!" back>
         <Panel>
-          <Copy>{Number(total) || 0} cards reviewed</Copy>
+          <Copy>{Number(total) || 0} {Number(total) === 1 ? 'card' : 'cards'} reviewed</Copy>
           <Button label="Back to decks" onPress={() => router.replace('/flashcards')} />
         </Panel>
       </LearningScreen>

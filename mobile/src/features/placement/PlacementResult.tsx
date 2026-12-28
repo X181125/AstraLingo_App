@@ -24,6 +24,8 @@ export function PlacementResult({ result, speakingPrompt, fromOnboarding, onAddS
 }) {
   const c = useAppColors();
   const [adding, setAdding] = useState(false);
+  const [speakingBusy, setSpeakingBusy] = useState(false);
+  const submitting = result.speaking.status === 'missing' && speakingBusy;
   const rows = [
     { title: 'Đọc hiểu', icon: 'book-outline', band: result.reading, below: result.readingBelowA1 },
     { title: 'Nghe hiểu', icon: 'headset-outline', band: result.listening, below: result.listeningBelowA1 },
@@ -54,10 +56,10 @@ export function PlacementResult({ result, speakingPrompt, fromOnboarding, onAddS
       </View>)}</Panel>
     </Section>
     {result.speaking.status === 'missing' && (adding
-      ? <Section title="Bổ sung phần Nói"><SpeakingSample prompt={speakingPrompt} onSubmit={onAddSpeaking} /></Section>
+      ? <Section title="Bổ sung phần Nói"><SpeakingSample prompt={speakingPrompt} onSubmit={onAddSpeaking} onBusyChange={setSpeakingBusy} /></Section>
       : <Button secondary icon="mic-outline" label="Bổ sung phần Nói" onPress={() => setAdding(true)} />)}
-    <Button label={fromOnboarding ? 'Tiếp tục thiết lập tài khoản' : 'Vào lộ trình của tôi'}
+    <Button label={fromOnboarding ? 'Tiếp tục thiết lập tài khoản' : 'Vào lộ trình của tôi'} disabled={submitting}
       icon="arrow-forward" onPress={() => router.replace(fromOnboarding ? '/onboarding?placed=1' : '/study')} />
-    <Button secondary label="Cập nhật kết quả" loading={refreshing} onPress={onRefresh} />
+    <Button secondary label="Cập nhật kết quả" disabled={submitting} loading={refreshing} onPress={onRefresh} />
   </>;
 }

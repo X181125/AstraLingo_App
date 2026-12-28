@@ -8,6 +8,7 @@ import { useAction } from '@/core/useAction';
 import { useFocusedData } from '@/core/useFocusedData';
 import { Section, Panel, Copy, Input, Choice, Pending, ActionNotice } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
+import { ConfirmButton } from '@/ui/ConfirmButton';
 import { useAuth } from '@/core/auth';
 import { api } from '@/core/api';
 
@@ -18,20 +19,26 @@ type Question = {
   questionText: string;
   options: { id: number; optionText: string }[];
 };
-type Run = { id: number; questions: Question[]; finishedAt: string | null; score: number | null };
+type Run = { id: number; questions: Question[]; answersJson: Selection[]; finishedAt: string | null; score: number | null };
 type Result = {
   score: number;
   correctCount: number;
   totalGradable: number;
-  questions: { questionId: number; isCorrect: boolean; explanation: string | null }[];
+  questions: { questionId: number; isCorrect: boolean; explanation: string | null; correctOptionIds: number[] }[];
 };
 type Response = { attempt: Run; result: Result | null };
 type Selection = { questionId: number; selectedOptionId?: number; answerText?: string };
 const emptyQuestion = () => ({ prompt: '', answer: '', other: '' });
 
 export default function AssessmentSets() {
-  const { id, kind } = useLocalSearchParams<{ id: string; kind: string }>();
-  return <AssessmentWorkspace id={id} kind={kind} />;
+  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
+  if (!id || !/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647 || (kind !== 'reading' && kind !== 'listening')) {
+    return <LearningScreen title="Bộ câu hỏi" back>
+      <Copy>Liên kết chưa đúng. Hãy chọn một bài đọc hoặc nghe để mở bộ câu hỏi.</Copy>
+      <Button label="Chọn bài luyện" onPress={() => router.replace('/study/tools')} />
+    </LearningScreen>;
+  }
+  return <AssessmentWorkspace key={`${kind}:${id}`} id={id} kind={kind} />;
 }
 
 export function AssessmentWorkspace({
@@ -58,20 +65,21 @@ export function AssessmentWorkspace({
   const sets = useFocusedData<SetInfo[]>(prefix + '/assessments');
   const history = useFocusedData<Run[]>(prefix + '/attempts/mine');
   const [run, setRun] = useState<Run>();
+  const [saveFailed, setSaveFailed] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [choices, setChoices] = useState<Record<number, Selection>>({});
   const [title, setTitle] = useState('');
   const [draft, setDraft] = useState([emptyQuestion()]);
   const [showEditor, edit] = useState(target === 'create');
   const capabilities = useFocusedData<{ available: boolean }>('/learn/ai/capabilities');
+  function showRun({ attempt, result }: Response) {
+    setSaveFailed(false);
+    setRun(attempt);
+    setResult(result);
+    setChoices(Object.fromEntries((attempt.answersJson ?? []).map(answer => [answer.questionId, answer])));
+  }
   async function open(attempt: Run) {
-    const detail = await api<Response & { attempt: Run & { answersJson?: Selection[] } }>(
-      '/' + group + '-attempts/' + attempt.id,
-      { token },
-    );
-    setRun(detail.attempt);
-    setResult(detail.result);
-    setChoices(Object.fromEntries((detail.attempt.answersJson ?? []).map((a) => [a.questionId, a])));
+    showRun(await api<Response>('/' + group + '-attempts/' + attempt.id, { token }));
   }
   const owner = !!user && item.data?.authorId === user.id;
   function update(index: number, patch: Partial<ReturnType<typeof emptyQuestion>>) {
@@ -79,15 +87,19 @@ export function AssessmentWorkspace({
   }
   const objectiveHistory = ['result', 'review', 'progress', 'attempts'].includes(screen ?? '');
   const chooseRun = target && /^\d+$/.test(target) ? Number(target) : undefined;
+  const [openedTarget, setOpenedTarget] = useState(false);
   useEffect(() => {
-    if (!objectiveHistory || !history.data?.length) return;
+    if (openedTarget || !objectiveHistory || !history.data?.length) return;
     const entry = chooseRun
       ? history.data.find((row) => row.id === chooseRun)
       : ['result', 'review'].includes(screen ?? '')
         ? history.data.find((row) => row.finishedAt)
         : undefined;
-    if (entry) void action.run(() => open(entry));
-  }, [chooseRun, screen, history.data]);
+    if (entry) {
+      setOpenedTarget(true);
+      void action.run(() => open(entry));
+    }
+  }, [chooseRun, screen, history.data, openedTarget]);
   const titles: Record<string, string> = {
     assessments: 'Assessments',
     quiz: 'Reading Quiz',
@@ -115,8 +127,27 @@ export function AssessmentWorkspace({
         editMode={screen === 'questions' || (target !== undefined && assessmentId === 'edit')}
       />
     );
+  function closeRun() {
+    if (!run || action.busy) return;
+    void action.run(async () => {
+      if (!result) {
+        try {
+          await api('/' + group + '-attempts/' + run.id + '/answers', {
+            method: 'PATCH', token, body: { answers: Object.values(choices) },
+          });
+        } catch (error) {
+          setSaveFailed(true);
+          throw error;
+        }
+      }
+      setSaveFailed(false);
+      setRun(undefined);
+      history.reload();
+    });
+  }
   return (
     <LearningScreen
+      onBack={run ? closeRun : undefined}
       title={
         target === 'create' ? 'Create Assessment' : (titles[screen ?? ''] ?? item.data?.title ?? 'Bộ câu hỏi')
       }
@@ -163,28 +194,27 @@ export function AssessmentWorkspace({
             ) : (
               <Panel>
                 <Copy>
-                  {Object.keys(choices).length} / {run.questions.length} answered
+                  {Object.values(choices).filter(a => a.selectedOptionId != null || a.answerText?.trim()).length} / {run.questions.length} answered
                 </Copy>
               </Panel>
             )}
             {result && group === 'listening' && capabilities.data?.available && (
               <ListeningAnalysis key={run.id} attemptId={run.id} />
             )}
-            {run.questions.map((q) => (
+            {run.questions.map((q, index) => (
               <Panel key={q.id}>
                 <Copy>
-                  {q.id}. {q.questionText}
+                  {index + 1}. {q.questionText}
                 </Copy>
                 {result ? (
-                  <Copy>
-                    {result.questions.find((x) => x.questionId === q.id)?.isCorrect ? 'Đúng' : 'Chưa đúng'} ·{' '}
-                    {result.questions.find((x) => x.questionId === q.id)?.explanation}
-                  </Copy>
+                  <QuestionReview question={q} answer={choices[q.id]}
+                    grade={result.questions.find(x => x.questionId === q.id)} />
                 ) : ['MCQ', 'TF'].includes(q.questionType) ? (
                   q.options.map((o) => (
                     <Choice
                       key={o.id}
                       label={o.optionText}
+                      disabled={action.busy}
                       selected={choices[q.id]?.selectedOptionId === o.id}
                       onPress={() =>
                         setChoices((prev) => ({
@@ -197,6 +227,8 @@ export function AssessmentWorkspace({
                 ) : (
                   <Input
                     label="Câu trả lời"
+                    editable={!action.busy}
+                    maxLength={500}
                     value={choices[q.id]?.answerText ?? ''}
                     onChangeText={(answerText) =>
                       setChoices((prev) => ({ ...prev, [q.id]: { questionId: q.id, answerText } }))
@@ -216,8 +248,7 @@ export function AssessmentWorkspace({
                       token,
                       body: { answers: Object.values(choices) },
                     });
-                    setRun(saved.attempt);
-                    setResult(saved.result);
+                    showRun(saved);
                     history.reload();
                   })
                 }
@@ -227,19 +258,16 @@ export function AssessmentWorkspace({
               label="Về danh sách bộ câu hỏi"
               secondary
               disabled={action.busy}
-              onPress={() =>
-                void action.run(async () => {
-                  if (!result)
-                    await api('/' + group + '-attempts/' + run.id + '/answers', {
-                      method: 'PATCH',
-                      token,
-                      body: { answers: Object.values(choices) },
-                    });
+              onPress={closeRun}
+            />
+            {saveFailed && !result && (
+              <ConfirmButton label="Thoát không lưu" confirm="Bỏ thay đổi và thoát" disabled={action.busy}
+                onConfirm={() => {
+                  setSaveFailed(false);
                   setRun(undefined);
                   history.reload();
-                })
-              }
-            />
+                }} />
+            )}
           </Section>
         </>
       ) : (
@@ -272,18 +300,13 @@ export function AssessmentWorkspace({
                   )}
                   <Button
                     label="Bắt đầu làm bộ này"
-                    disabled={action.busy}
+                    disabled={action.busy || !s.questionCount}
                     onPress={() =>
                       void action.run(async () => {
-                        setRun(
-                          await api<Run>(prefix + '/attempts', {
-                            method: 'POST',
-                            token,
-                            body: { assessmentId: s.id },
-                          }),
-                        );
-                        setResult(null);
-                        setChoices({});
+                        const attempt = await api<Run>(prefix + '/attempts', {
+                          method: 'POST', token, body: { assessmentId: s.id },
+                        });
+                        showRun({ attempt, result: null });
                         history.reload();
                       })
                     }
@@ -314,25 +337,29 @@ export function AssessmentWorkspace({
               <Button
                 label={showEditor ? 'Đóng trình soạn' : 'Tạo bộ câu hỏi'}
                 secondary
+                disabled={action.busy}
                 onPress={() => edit((v) => !v)}
               />
               {showEditor && (
                 <>
-                  <Input label="Tên bộ câu hỏi" value={title} onChangeText={setTitle} />
+                  <Input editable={!action.busy} maxLength={120} label="Tên bộ câu hỏi" value={title} onChangeText={setTitle} />
                   {draft.map((q, i) => (
                     <Panel key={i}>
                       <Input
                         label={`Câu hỏi ${i + 1}`}
+                        editable={!action.busy} maxLength={1000}
                         value={q.prompt}
                         onChangeText={(prompt) => update(i, { prompt })}
                       />
                       <Input
                         label="Đáp án đúng"
+                        editable={!action.busy} maxLength={500}
                         value={q.answer}
                         onChangeText={(answer) => update(i, { answer })}
                       />
                       <Input
                         label="Phương án còn lại"
+                        editable={!action.busy} maxLength={500}
                         value={q.other}
                         onChangeText={(other) => update(i, { other })}
                       />
@@ -341,7 +368,7 @@ export function AssessmentWorkspace({
                   <Button
                     label="Thêm câu hỏi"
                     secondary
-                    disabled={draft.length >= 40}
+                    disabled={action.busy || draft.length >= 40}
                     onPress={() => setDraft((rows) => [...rows, emptyQuestion()])}
                   />
                   <Button
@@ -372,6 +399,7 @@ export function AssessmentWorkspace({
                           token,
                           body: { title, questions },
                         });
+                        action.setSuccess('Đã lưu bộ câu hỏi.');
                         setTitle('');
                         setDraft([emptyQuestion()]);
                         edit(false);
@@ -401,7 +429,7 @@ export function AssessmentWorkspace({
               )}
             </Section>
           )}
-          {(!screen || objectiveHistory) && (
+          {target !== 'create' && (
             <Section title="Lượt làm gần đây">
               <Pending {...history} />
               {history.data?.length === 0 && <Copy>Bạn chưa làm bộ câu hỏi nào của bài này.</Copy>}
@@ -421,6 +449,19 @@ export function AssessmentWorkspace({
       {footer}
     </LearningScreen>
   );
+}
+
+function QuestionReview({ question, answer, grade }: {
+  question: Question; answer?: Selection; grade?: Result['questions'][number];
+}) {
+  const selected = question.options.find(option => option.id === answer?.selectedOptionId)?.optionText
+    ?? answer?.answerText?.trim();
+  const correct = question.options.filter(option => grade?.correctOptionIds?.includes(option.id));
+  return <>
+    <Copy>{grade?.isCorrect ? 'Đúng' : 'Chưa đúng'} · {selected || 'Chưa trả lời'}</Copy>
+    {!grade?.isCorrect && !!correct.length && <Copy>Đáp án: {correct.map(option => option.optionText).join(', ')}</Copy>}
+    {!!grade?.explanation && <Copy>{grade.explanation}</Copy>}
+  </>;
 }
 
 type SetQuestion = {
@@ -472,12 +513,13 @@ function SetDetail({
       <Pending {...data} />
       <ActionNotice action={action} />
       {editMode && !editAllowed && <Copy>Only the author can edit this set.</Copy>}
-      {editing && <Input label="Title" value={title ?? row?.title ?? ''} onChangeText={setTitle} />}
+      {editing && <Input editable={!action.busy} maxLength={120} label="Title" value={title ?? row?.title ?? ''} onChangeText={setTitle} />}
       {rows.map((q, i) => (
         <Panel key={q.id}>
           {editing ? (
             <Input
               label={'Question ' + (i + 1)}
+              editable={!action.busy} maxLength={1000}
               value={q.questionText}
               onChangeText={(questionText) => change(i, { questionText })}
             />
@@ -491,6 +533,7 @@ function SetDetail({
               <Input
                 key={o.id}
                 label={'Option ' + (j + 1) + (o.isCorrect ? ' · correct' : '')}
+                editable={!action.busy} maxLength={500}
                 value={o.optionText}
                 onChangeText={(optionText) =>
                   change(i, { options: q.options.map((v, k) => (j === k ? { ...v, optionText } : v)) })

@@ -65,7 +65,8 @@ small, .muted { color: var(--muted); }
 .sidebar nav a:hover, .sidebar nav [aria-current="page"] { color: #fff; background: #294471; }
 .account { margin-top: auto; padding-top: 1rem; border-top: 1px solid #466089; overflow-wrap: anywhere; }
 .account small { color: #c8dcfb; }
-.workspace { width: min(100%, 1200px); padding: clamp(1rem, 4vw, 2.75rem); }
+.workspace { width: min(100%, 1200px); padding: clamp(1rem, 4vw, 2.75rem); overflow-wrap: anywhere; }
+.workspace:focus-visible { outline-offset: -3px; }
 .page-heading { display: grid; gap: .45rem; }
 .card { border: 1px solid var(--line); background: var(--white); border-radius: 14px; padding: 1.05rem; }
 .metric { font-size: 1.7rem; font-weight: 750; color: var(--navy); letter-spacing: -.03em; }

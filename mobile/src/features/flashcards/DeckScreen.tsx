@@ -5,6 +5,7 @@ import { useAction } from '@/core/useAction';
 import { useFocusedData } from '@/core/useFocusedData';
 import { ActionNotice, Choice, Copy, Input, Panel, Pending, Section } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
+import { ConfirmButton } from '@/ui/ConfirmButton';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import type { Card, CardInput, Deck } from '@/models/learning';
@@ -49,6 +50,7 @@ export default function DeckScreen() {
           deck={deck.data}
           path={path}
           reload={deck.reload}
+          refreshing={deck.loading || !!deck.error}
         />
       )}
     </LearningScreen>
@@ -59,6 +61,7 @@ function DeckContent({
   deck,
   path,
   reload,
+  refreshing,
   screen,
   cardId,
 }: {
@@ -67,6 +70,7 @@ function DeckContent({
   deck: Deck;
   path: string;
   reload: () => void;
+  refreshing: boolean;
 }) {
   const { token, user } = useAuth();
   const action = useAction();
@@ -130,7 +134,7 @@ function DeckContent({
       </>
     );
 
-  const full = !screen || screen === 'deck';
+  const full = !['edit_deck', 'edit_flashcard', 'generate_from_text', 'practice', 'practice_session'].includes(screen ?? '');
   if (screen === 'practice_complete')
     return (
       <Panel>
@@ -150,7 +154,7 @@ function DeckContent({
           <Button
             label={reviewing ? 'Kết thúc ôn tập' : 'Ôn thẻ đến hạn'}
             secondary={reviewing}
-            disabled={!reviewing && !due.length}
+            disabled={action.busy || (!reviewing && (!due.length || refreshing))}
             onPress={() => {
               setReviewing((value) => !value);
               setSide(false);
@@ -164,6 +168,7 @@ function DeckContent({
                 {side && <Copy>{next.back}</Copy>}
                 <Button
                   label={side ? 'Ẩn đáp án' : 'Lật thẻ'}
+                  disabled={action.busy || refreshing}
                   secondary
                   onPress={() => setSide((value) => !value)}
                 />
@@ -172,6 +177,7 @@ function DeckContent({
                     <Choice
                       key={item.id}
                       label={item.label}
+                      disabled={action.busy || refreshing}
                       onPress={() =>
                         void action.run(async () => {
                           await api(`/learn/cards/${next.id}/review`, {
@@ -197,10 +203,11 @@ function DeckContent({
         <>
           {(full || screen === 'edit_deck') && (
             <Section title="Cài đặt bộ thẻ">
-              <Input label="Tên bộ thẻ" value={title} onChangeText={setTitle} maxLength={100} />
+              <Input editable={!action.busy} label="Tên bộ thẻ" value={title} onChangeText={setTitle} maxLength={100} />
               <Choice
                 label={isPublic ? 'Công khai cho cộng đồng' : 'Riêng tư'}
                 selected={isPublic}
+                disabled={action.busy}
                 onPress={() => setPublic((value) => !value)}
               />
               <Button
@@ -225,8 +232,8 @@ function DeckContent({
             >
               {screen !== 'generate_from_text' && (
                 <>
-                  <Input label="Mặt trước" value={front} onChangeText={setFront} maxLength={180} />
-                  <Input label="Mặt sau" value={back} onChangeText={setBack} maxLength={500} />
+                  <Input editable={!action.busy} label="Mặt trước" value={front} onChangeText={setFront} maxLength={180} />
+                  <Input editable={!action.busy} label="Mặt sau" value={back} onChangeText={setBack} maxLength={500} />
                   <Button
                     label={editing ? 'Lưu chỉnh sửa' : 'Thêm thẻ'}
                     disabled={action.busy || !front.trim() || !back.trim()}
@@ -245,10 +252,11 @@ function DeckContent({
                       })
                     }
                   />
-                  {editing && <Button label="Hủy chỉnh sửa" secondary onPress={resetCard} />}
+                  {editing && <Button label="Hủy chỉnh sửa" disabled={action.busy} secondary onPress={resetCard} />}
                   <Input
                     label="Thêm hàng loạt (mỗi dòng: từ | nghĩa)"
                     multiline
+                    editable={!action.busy}
                     value={batch}
                     onChangeText={setBatch}
                     maxLength={10_000}
@@ -264,7 +272,7 @@ function DeckContent({
                           .filter((line) => line.trim())
                           .map((line) => {
                             const split = line.indexOf('|');
-                            if (split < 0) throw new Error('Mỗi dòng cần một dấu | ngăn cách hai mặt thẻ.');
+                            if (split < 0 || !line.slice(0, split).trim() || !line.slice(split + 1).trim()) throw new Error('Mỗi dòng cần một dấu | ngăn cách hai mặt thẻ.');
                             return { front: line.slice(0, split).trim(), back: line.slice(split + 1).trim() };
                           });
                         if (list.length > 40) throw new Error('Mỗi lần thêm tối đa 40 thẻ.');
@@ -275,6 +283,7 @@ function DeckContent({
                   />
                 </>
               )}
+              {screen === 'generate_from_text' && <Pending {...ai} />}
               {screen === 'generate_from_text' && ai.data && !ai.data.available && (
                 <Copy>The server needs an AI provider to generate cards.</Copy>
               )}
@@ -339,15 +348,17 @@ function DeckContent({
                       ? `Hộp ${card.reviews[0].box} · ôn lại ${new Date(card.reviews[0].nextReview).toLocaleDateString('vi-VN')}`
                       : 'Chưa ôn'}
                   </Copy>
-                  <Button label="Chỉnh sửa thẻ" secondary onPress={() => edit(card)} />
-                  <Button
+                  <Button label="Chỉnh sửa thẻ" disabled={action.busy || refreshing} secondary onPress={() => edit(card)} />
+                  <ConfirmButton
                     label="Xóa thẻ"
-                    secondary
-                    disabled={action.busy}
-                    onPress={() =>
+                    confirm="Xác nhận xóa thẻ"
+                    cancel="Giữ thẻ"
+                    disabled={action.busy || refreshing}
+                    onConfirm={() =>
                       void action.run(async () => {
                         await api(`/learn/cards/${card.id}`, { token, method: 'DELETE' });
                         if (editing === card.id) resetCard();
+                        action.setSuccess('Đã xóa thẻ.');
                         reload();
                       })
                     }
@@ -366,12 +377,13 @@ function DeckContent({
                   }
                   void action.run(async () => {
                     await api(path, { token, method: 'DELETE' });
-                    router.back();
+                    if (router.canDismiss()) router.back();
+                    else router.replace('/flashcards?view=mine');
                   });
                 }}
               />
               {deleteConfirm && (
-                <Button label="Giữ bộ thẻ" secondary onPress={() => setDeleteConfirm(false)} />
+                <Button label="Giữ bộ thẻ" disabled={action.busy} secondary onPress={() => setDeleteConfirm(false)} />
               )}
             </Section>
           )}

@@ -35,13 +35,13 @@ export function LessonLibrary({ initialSkill, mine = false }: { initialSkill?: S
 
   const name = initialSkill
     ? initialSkill[0] + initialSkill.slice(1).toLowerCase() + ' Practice'
-    : mine
+    : view === 'mine'
       ? 'My Content'
       : 'Explore';
   return (
     <LearningScreen
       title={name}
-      subtitle={initialSkill ? 'English practice sets' : mine ? 'Manage your lessons' : 'Community lessons'}
+      subtitle={view === 'mine' ? 'Manage your lessons' : initialSkill ? 'English practice sets' : 'Community lessons'}
       back
     >
       <Section title={initialSkill ? 'Practice sets' : 'Lessons'}>
@@ -90,9 +90,10 @@ export function LessonLibrary({ initialSkill, mine = false }: { initialSkill?: S
         {!lessons.loading && lessons.data && (
           <>
             {!lessons.data.items.length && <Copy>Chưa tìm thấy bài phù hợp.</Copy>}
-            {initialSkill && lessons.data.items.length > 0 && (
+            {initialSkill && view === 'explore' && lessons.data.items.length > 0 && (
               <Button
                 label="Quick Start"
+                disabled={!!lessons.error}
                 icon="play"
                 onPress={() => {
                   const choices = lessons.data!.items,

@@ -4,7 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusedData } from '@/core/useFocusedData';
-import { Copy } from '@/ui/Learning';
+import { Copy, Pending } from '@/ui/Learning';
 import { SearchBox, Segments } from '@/ui/DiscoveryUI';
 import ExamHeader from './ExamHeader';
 import { Text } from '@/ui/typography';
@@ -20,7 +20,7 @@ export default function ExamCatalog() {
   const grid = width >= 520 && fontScale <= 1.3;
   const { mini } = useLocalSearchParams<{ mini?: string }>();
   const isQuiz = mini === '1';
-  const [items, setItems] = useState<ExamSummary[]>([]);
+  const [items, setItems] = useState<ExamSummary[]>();
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -43,7 +43,8 @@ export default function ExamCatalog() {
   const [filter, setFilter] = useState<'all' | 'completed'>('all');
   const [category, setCategory] = useState<'SAT' | 'All' | 'Skills'>('All');
   const history = useFocusedData<HistoryItem[]>(!isQuiz && filter === 'completed' ? '/exams/history' : null);
-  const visible = items
+  const completed = !isQuiz && filter === 'completed';
+  const visible = (items ?? [])
     .filter((row) => (isQuiz || category === 'Skills' ? !row.paper : category === 'SAT' ? !!row.paper : true))
     .filter(
       (row) =>
@@ -57,7 +58,7 @@ export default function ExamCatalog() {
       <ScrollView contentContainerStyle={styles.page}>
         {isQuiz ? (
           <>
-            <ExamHeader title="Mini Quiz" onBack={() => router.replace('/study')} />
+            <ExamHeader title="Mini Quiz" onBack={() => router.canDismiss() ? router.back() : router.replace('/study/tools')} />
             <View style={[styles.hero, { flexDirection: 'row', alignItems: 'center', gap: 14 }]}>
               <Feather name="zap" size={30} color="#FFD875" />
               <View style={{ flex: 1, gap: 5 }}>
@@ -111,7 +112,7 @@ export default function ExamCatalog() {
               value={query}
               onChange={setQuery}
               clear={() => setQuery('')}
-              onSubmit={() => {}}
+              onSubmit={() => setQuery(query.trim())}
             />
             <Segments
               items={[
@@ -131,9 +132,12 @@ export default function ExamCatalog() {
             Could not load questions. Try again.
           </Text>
         ) : (
-          !items.length && <Copy>Loading questions…</Copy>
+          !items && <Copy>Loading questions…</Copy>
         )}
-        {!!items.length && !visible.length && <Copy>No matching exams.</Copy>}
+        {completed && <Pending {...history} />}
+        {items && !visible.length && (!completed || (!history.loading && !history.error)) && (
+          <Copy>No matching exams.</Copy>
+        )}
         <View style={!isQuiz && grid ? styles.grid : styles.list}>
           {visible.map((item) => (
             <Pressable

@@ -1,6 +1,7 @@
 import { api } from '@/core/api';
 
-type Band = 'A1' | 'A2' | 'B1' | 'B2';
+export const placementBands = ['A1', 'A2', 'B1', 'B2'] as const;
+export type Band = (typeof placementBands)[number];
 type PlacementQuestion = {
   id: string;
   skill: 'READING' | 'LISTENING';

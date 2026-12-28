@@ -9,6 +9,7 @@ import { useFocusedData } from '@/core/useFocusedData';
 import { ActionNotice, Copy, Panel, Pending, Section } from '@/ui/Learning';
 import { DiscoveryRow, IconTile, SearchBox } from '@/ui/DiscoveryUI';
 import { Button } from '@/ui/UI';
+import { ConfirmButton } from '@/ui/ConfirmButton';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import type { CardInput, Word } from '@/models/learning';
@@ -27,7 +28,7 @@ function DictionaryMode({ selectedMode, initialQuery }: { selectedMode?: string;
   const action = useAction();
   const mode: Mode = selectedMode === 'image' || selectedMode === 'saved' ? selectedMode : 'lookup';
   const explorer = selectedMode === 'lookup';
-  const home = !selectedMode;
+  const home = mode === 'lookup' && !explorer;
   const [page, setPage] = useState(1);
   const [input, setInput] = useState(initialQuery ?? '');
   const [query, setQuery] = useState(initialQuery ?? '');
@@ -35,7 +36,7 @@ function DictionaryMode({ selectedMode, initialQuery }: { selectedMode?: string;
   const glossary = useFocusedData<{ items: Word[]; total: number; hasMore: boolean }>(
     mode === 'lookup' && (explorer || query) ? '/learn/dictionary?page=' + page + '&q=' + encodeURIComponent(query) : null,
   );
-  const saved = useFocusedData<Word[]>('/study/words');
+  const saved = useFocusedData<Word[]>(mode === 'saved' ? '/study/words' : null);
   const ai = useFocusedData<{ available: boolean }>(mode === 'image' ? '/learn/ai/capabilities' : null);
 
   async function save(word: string, meaning: string) {
@@ -44,7 +45,6 @@ function DictionaryMode({ selectedMode, initialQuery }: { selectedMode?: string;
       method: 'PUT',
       body: { word: word.slice(0, 120), meaning: meaning.slice(0, 500) },
     });
-    saved.reload();
     action.setSuccess(`Đã lưu “${word}”.`);
   }
 
@@ -232,17 +232,18 @@ function DictionaryMode({ selectedMode, initialQuery }: { selectedMode?: string;
           {saved.data?.map((item) => (
             <Panel key={item.word}>
               <WordDetails word={item.word} meaning={item.meaning} />
-              <Button
+              <ConfirmButton
                 label="Bỏ lưu"
-                secondary
-                disabled={action.busy}
-                onPress={() =>
+                confirm="Xác nhận bỏ lưu"
+                disabled={action.busy || saved.loading}
+                onConfirm={() =>
                   void action.run(async () => {
                     await api('/study/words?word=' + encodeURIComponent(item.word), {
                       token,
                       method: 'DELETE',
                     });
                     saved.reload();
+                    action.setSuccess(`Đã bỏ lưu “${item.word}”.`);
                   })
                 }
               />

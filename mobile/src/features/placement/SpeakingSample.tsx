@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/ui/UI';
 import { useAction } from '@/core/useAction';
 import { ActionNotice, Copy, Panel } from '@/ui/Learning';
@@ -6,8 +6,9 @@ import { Recorder } from '@/ui/PracticeAudio';
 import { uploadRecording, type Recording } from '@/core/audio';
 import { useAuth } from '@/core/auth';
 
-export function SpeakingSample({ prompt, onSubmit, onDefer }: {
+export function SpeakingSample({ prompt, onSubmit, onDefer, onBusyChange }: {
   prompt: string;
+  onBusyChange?: (busy: boolean) => void;
   onSubmit: (audioId: string) => Promise<void>;
   onDefer?: () => Promise<void>;
 }) {
@@ -16,6 +17,9 @@ export function SpeakingSample({ prompt, onSubmit, onDefer }: {
   const [uploadedId, setUploadedId] = useState<string>();
   const [isRecording, setIsRecording] = useState(false);
   const action = useAction();
+  useEffect(() => {
+    onBusyChange?.(isRecording || action.busy);
+  }, [onBusyChange, isRecording, action.busy]);
 
   return (
     <Panel>

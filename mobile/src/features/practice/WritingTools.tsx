@@ -210,20 +210,21 @@ export function WritingStudyAids({ submissionId }: { submissionId: number }) {
           {decks.data?.items.map((deck) => (
             <Choice
               key={deck.id}
+              disabled={action.busy}
               selected={deck.id === deckId}
               label={deck.title}
               onPress={() => setDeckId(deck.id)}
             />
           ))}
           {deckPage > 1 && (
-            <Button secondary label="Bộ thẻ trang trước" onPress={() => setDeckPage((page) => page - 1)} />
+            <Button secondary label="Bộ thẻ trang trước" disabled={action.busy} onPress={() => { setDeckId(''); setDeckPage(page => page - 1); }} />
           )}
           {decks.data?.hasMore && (
-            <Button secondary label="Bộ thẻ trang sau" onPress={() => setDeckPage((page) => page + 1)} />
+            <Button secondary label="Bộ thẻ trang sau" disabled={action.busy} onPress={() => { setDeckId(''); setDeckPage(page => page + 1); }} />
           )}
           <Button
             label="Lưu vào bộ thẻ đã chọn"
-            disabled={!deckId}
+            disabled={decks.loading || !!decks.error || !decks.data?.items.some(deck => deck.id === deckId)}
             loading={action.busy}
             onPress={() =>
               void action.run(async () => {
