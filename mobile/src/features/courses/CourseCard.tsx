@@ -1,4 +1,3 @@
-import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/typography';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,15 +6,7 @@ import type { Course } from '@/models/types';
 import { heading, useAppColors } from '@/ui/theme';
 import { Artwork } from '@/ui/Artwork';
 
-export function CourseCard({
-  course,
-  width,
-  featured = false,
-}: {
-  course: Course;
-  width: number | `${number}%`;
-  featured?: boolean;
-}) {
+export function CourseCard({ course }: { course: Course }) {
   const c = useAppColors();
   return (
     <Pressable
@@ -24,17 +15,13 @@ export function CourseCard({
       onPress={() => router.push(`/course/${course.id}`)}
       style={({ pressed }) => [
         s.card,
-        featured && s.featuredCard,
-        { width, borderColor: c.border, backgroundColor: pressed ? c.lavender : c.white },
+        { borderColor: c.border, backgroundColor: pressed ? c.lavender : c.white },
       ]}
     >
-      <View
-        style={[s.cover, featured && s.featuredCover, { backgroundColor: course.accent }]}
-        pointerEvents="none"
-      >
-        <Artwork kind={course.illustration} size={featured ? 137 : 77} />
+      <View style={[s.cover, { backgroundColor: course.accent }]} pointerEvents="none">
+        <Artwork kind={course.illustration} size={77} />
       </View>
-      <View style={[s.details, featured && { padding: 15 }]}>
+      <View style={s.details}>
         <View style={s.body}>
           <Text style={[s.category, { color: c.purpleDark }]}>
             {course.category.name} · {course.level}
@@ -54,6 +41,7 @@ export function CourseCard({
 
 const s = StyleSheet.create({
   card: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 96,
@@ -62,7 +50,6 @@ const s = StyleSheet.create({
     borderRadius: 19,
     borderWidth: 1,
   },
-  featuredCard: { flexDirection: 'column', alignItems: 'stretch', padding: 0, gap: 0, overflow: 'hidden' },
   cover: {
     width: 72,
     height: 72,
@@ -71,7 +58,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  featuredCover: { width: '100%', height: 140, borderRadius: 0 },
   details: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 8 },
   body: { flex: 1, minWidth: 0, gap: 3, paddingVertical: 2 },
   category: { fontSize: 11, fontWeight: '700' },

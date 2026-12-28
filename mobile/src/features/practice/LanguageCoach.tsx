@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ActionNotice, Choice, Copy, Panel, Section, Pending, useAction, useFocusedData } from '@/ui/Learning';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { ActionNotice, Choice, Copy, Panel, Section, Pending } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';

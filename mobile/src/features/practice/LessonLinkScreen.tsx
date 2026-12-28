@@ -1,5 +1,7 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
-import { LearningScreen, Pending, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Pending } from '@/ui/Learning';
 import type { Practice } from '@/models/learning';
 import { LessonWorkspace } from './LessonWorkspace';
 

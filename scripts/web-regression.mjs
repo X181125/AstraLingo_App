@@ -227,7 +227,17 @@ async function verifyNavigation() {
     await button(page, 'FAQ').click();
     await button(page, 'Where are my scores?').click();
     await page.getByText(/Open Exam history/).waitFor();
-    console.log('PASS: mobile navigation from Home, Reading, Dictionary and Profile');
+
+    for (const [skill, id, title] of [
+      ['reading', 'english-first-steps-1', 'Reading Set'],
+      ['listening', 'english-first-steps-2', 'Listening Set'],
+    ]) {
+      await page.goto(new URL(`/study/${skill}/${id}`, base).href);
+      await page.getByRole('heading', { name: title, exact: true }).waitFor();
+      await button(page, 'Start Session').click();
+      await page.waitForURL(`**/study/content/${skill}/${id}`);
+    }
+    console.log('PASS: mobile navigation from Home, Reading, Listening, Dictionary and Profile');
   } finally {
     await ctx.close();
   }

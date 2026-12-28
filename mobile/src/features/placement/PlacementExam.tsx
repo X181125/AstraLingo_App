@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Text } from '@/ui/typography';
 import { Button } from '@/ui/UI';
-import { Choice, Copy, Input, LearningScreen, Panel, Section, useLearningColors } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAppColors } from '@/ui/theme';
+import { Choice, Copy, Input, Panel, Section } from '@/ui/Learning';
 import { Listen } from '@/ui/PracticeAudio';
 import { SpeakingSample } from './SpeakingSample';
 import { useAuth } from '@/core/auth';
@@ -13,7 +15,7 @@ export function PlacementExam({ test, userId, onComplete }: {
   test: Placement; userId: string; onComplete: (result: PlacementResult) => void;
 }) {
   const { token } = useAuth();
-  const c = useLearningColors();
+  const c = useAppColors();
   const groups = useMemo(() => stimulusGroups(test.questions), [test.questions]);
   const [answers, setAnswers] = useState<Answers>({});
   const [ready, setReady] = useState(false);

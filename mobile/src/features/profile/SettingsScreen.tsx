@@ -1,15 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button } from '@/ui/UI';
-import {
-  ActionNotice,
-  Choices,
-  Copy,
-  Input,
-  LearningScreen,
-  Section,
-  useAction,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { ActionNotice, Choices, Copy, Input, Section } from '@/ui/Learning';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import { languageName, languages, levels } from '@/models/learning';

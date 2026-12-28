@@ -1,1 +1,1 @@
-export { default, PracticeContent } from '@/features/practice/PracticeScreen';
+export { default } from '@/features/practice/PracticeScreen';

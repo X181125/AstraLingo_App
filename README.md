@@ -6,13 +6,14 @@ Giao diện dùng Fredoka làm font nhận diện. Văn bản có ký tự tiế
 
 ## Tìm mã nguồn
 
-Ứng dụng học tiếng Anh nằm trong [mobile/](mobile/). **Để chạy ứng dụng bằng Android Studio, mở `mobile/android/`** sau khi tạo dự án native [theo hướng dẫn bên dưới](#android-studio). Thư mục [app/](app/) ở gốc là mô-đun Gradle mẫu riêng, không có Activity khởi chạy AstraLingo.
+Ứng dụng học tiếng Anh nằm trong [mobile/](mobile/). **Android Studio mở `mobile/android/`**, không mở thư mục gốc của kho mã. Nếu chưa có thư mục này, [tạo dự án Android bằng Expo](#android-studio).
 
 | Thư mục | Nội dung |
 |---|---|
 | [mobile/app/](mobile/app/) | Cây điều hướng Expo Router: layout, tab, đường dẫn động và chuyển hướng. Tên tệp quyết định đường dẫn màn hình. |
 | [mobile/src/features/](mobile/src/features/) | Màn hình, thành phần và hàm dành riêng cho từng tính năng. Ví dụ: [route đăng nhập](mobile/app/login.tsx) mở [LoginScreen](mobile/src/features/auth/LoginScreen.tsx). |
-| [mobile/src/core/](mobile/src/core/) | API, phiên đăng nhập và xử lý âm thanh dùng chung. |
+| [mobile/src/navigation/](mobile/src/navigation/) | Các tab chính và cấu hình Stack dùng chung. |
+| [mobile/src/core/](mobile/src/core/) | API, phiên đăng nhập, xử lý âm thanh và các hook tải dữ liệu, thực hiện thao tác. |
 | [mobile/src/models/](mobile/src/models/) · [mobile/src/ui/](mobile/src/ui/) | Kiểu dữ liệu, quy ước học tập và các thành phần giao diện dùng chung. |
 | [backend/src/](backend/src/) | [index.ts](backend/src/index.ts) khởi động API; [app.ts](backend/src/app.ts) đăng ký middleware và các nhóm route. Lộ trình và đầu vào ở [progress/](backend/src/progress/), bài luyện ở [study/](backend/src/study/), chấm bài ở [admin/](backend/src/admin/). |
 | [backend/prisma/](backend/prisma/) · [backend/resources/](backend/resources/) | Schema, migration, dữ liệu khởi tạo, từ điển và bài nghe. |
@@ -129,11 +130,11 @@ Trên Windows có thể dùng `npm.cmd`. Chạy Expo Go tương thích SDK 54 ho
 
 ### Android Studio
 
-1. Sau `npm run setup`, nếu chưa có `mobile/android/`, chạy `npx expo prebuild --platform android --no-install` **trong thư mục `mobile/`**. Expo dùng [cấu hình ứng dụng](mobile/app.json) để tạo dự án Android với package `com.astralingo.app`. Expo cũng có thể cập nhật các script trong [mobile/package.json](mobile/package.json); kiểm tra phần thay đổi nếu bạn muốn giữ lệnh chạy Expo Go.
+1. Sau `npm run setup`, nếu chưa có `mobile/android/`, chạy `npm --prefix mobile run android:prepare` **tại thư mục gốc**. Expo dùng [cấu hình ứng dụng](mobile/app.json) và các plugin đã cài để tạo dự án Gradle với package `com.astralingo.app`.
 2. Trong Android Studio, chọn **File → Open → `mobile/android/`** và đồng bộ Gradle. Với Expo SDK 54, dùng JDK 17 và Android SDK 36. Nếu dùng Android Emulator, đặt `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api` trong `mobile/.env` để gọi API trên máy phát triển.
 3. Chạy `npm run dev` tại thư mục gốc để khởi động API và Metro. Chọn máy ảo hoặc thiết bị, rồi chạy cấu hình **app** của dự án vừa mở.
 
-`mobile/android/` là thư mục được sinh cục bộ và không lưu trong Git. Chỉnh mã TypeScript ở [mobile/src/](mobile/src/), không chép nó vào `app/src/main/` của dự án Gradle mẫu. Với Expo Go, không cần bước tạo dự án native.
+`mobile/android/` được sinh cục bộ và không lưu trong Git. Sửa màn hình ở [mobile/src/features/](mobile/src/features/), khai báo quyền và plugin trong [mobile/app.json](mobile/app.json). Khi thay đổi cấu hình native, chạy lại `npm --prefix mobile run android:prepare` rồi đồng bộ Gradle. Với Expo Go, không cần tạo dự án native.
 
 ### Kiểm thử
 

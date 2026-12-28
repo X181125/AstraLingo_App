@@ -6,7 +6,7 @@ import { Prisma, type ContentItem, type LessonAssessment, type PrismaClient } fr
 import { z } from 'zod';
 import { ApiError, ok } from '../http.js';
 import { generate, question } from '../services/learning-services.js';
-import { recordStudy } from './study.js';
+import { recordStudy } from '../progress/study-day.js';
 import type { Config } from '../config.js';
 
 const identifier = z.coerce.number().int().positive().max(2147483647);

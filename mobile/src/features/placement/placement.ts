@@ -1,7 +1,7 @@
 import { api } from '@/core/api';
 
-export type Band = 'A1' | 'A2' | 'B1' | 'B2';
-export type PlacementQuestion = {
+type Band = 'A1' | 'A2' | 'B1' | 'B2';
+type PlacementQuestion = {
   id: string;
   skill: 'READING' | 'LISTENING';
   level: Band;

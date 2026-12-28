@@ -19,7 +19,7 @@ Nếu chọn Cloud Run: bật billing cho project (Blaze khi gắn billing với
 
 ## 2. Kết nối Expo và build APK
 
-Từ thư mục gốc, chuyển vào [mobile/](../mobile/) để build bằng Expo. Không dùng mô-đun mẫu [app/](../app/). Nếu chỉ cần chạy cục bộ, xem [hướng dẫn Android Studio](../README.md#android-studio).
+Từ thư mục gốc, chuyển vào [mobile/](../mobile/) để build bằng Expo. Nếu chỉ cần chạy cục bộ, xem [hướng dẫn Android Studio](../README.md#android-studio).
 
 ```powershell
 cd mobile

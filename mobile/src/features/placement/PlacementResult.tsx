@@ -4,7 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text } from '@/ui/typography';
 import { Button } from '@/ui/UI';
-import { Copy, Panel, Section, useLearningColors } from '@/ui/Learning';
+import { useAppColors } from '@/ui/theme';
+import { Copy, Panel, Section } from '@/ui/Learning';
 import { SpeakingSample } from './SpeakingSample';
 import type { PlacementResult as Result, SampleResult } from './placement';
 
@@ -21,7 +22,7 @@ export function PlacementResult({ result, speakingPrompt, fromOnboarding, onAddS
   onRefresh: () => void;
   refreshing: boolean;
 }) {
-  const c = useLearningColors();
+  const c = useAppColors();
   const [adding, setAdding] = useState(false);
   const rows = [
     { title: 'Đọc hiểu', icon: 'book-outline', band: result.reading, below: result.readingBelowA1 },

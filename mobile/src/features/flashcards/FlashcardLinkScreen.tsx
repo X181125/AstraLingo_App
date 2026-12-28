@@ -1,6 +1,8 @@
 import { Button } from '@/ui/UI';
 import { router, Redirect, useLocalSearchParams } from 'expo-router';
-import { LearningScreen, Panel, Copy, Pending, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Panel, Copy, Pending } from '@/ui/Learning';
 
 export default function FlashcardLink() {
   const {

@@ -1,23 +1,14 @@
-import React from 'react';
 import { Redirect, Tabs } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/core/auth';
+import { tabs } from '@/navigation/tabs';
 import { Button, Notice } from '@/ui/UI';
-import { useLearningColors } from '@/ui/Learning';
-import type { IconName } from '@/ui/DiscoveryUI';
-import { heading } from '@/ui/theme';
-
-const tabs = [
-  { name: 'home', title: 'Home', selected: 'home', icon: 'home-outline' },
-  { name: 'study', title: 'Study', selected: 'book', icon: 'book-outline' },
-  { name: 'dictionary', title: 'Dictionary', selected: 'search', icon: 'search-outline' },
-  { name: 'profile', title: 'Profile', selected: 'person', icon: 'person-outline' },
-] as const satisfies readonly { name: string; title: string; selected: IconName; icon: IconName }[];
+import { heading, useAppColors } from '@/ui/theme';
 
 export default function TabLayout() {
   const auth = useAuth();
-  const c = useLearningColors();
+  const c = useAppColors();
   if (auth.loading)
     return (
       <View style={{ flex: 1, justifyContent: 'center' }}>

@@ -39,7 +39,7 @@ const analyses={
   'cohesion-analysis':evidence.extend({organization:z.string(),linking:z.string(),flow:z.string(),linkingDevices:z.array(z.string())}),
   'task-achievement':evidence.extend({response:z.string(),coverage:z.string(),relevance:z.string(),missingPoints:z.array(z.string())}),
 };
-export type WritingAnalysis=keyof typeof analyses;
+type WritingAnalysis = keyof typeof analyses;
 export const writingAnalyses=Object.keys(analyses) as WritingAnalysis[];
 export async function analyzeWriting(config:GenerationConfig,aspect:WritingAnalysis,assignment:string,text:string) {
   const schema=analyses[aspect];
@@ -129,7 +129,6 @@ const tasks = {
 };
 
 type Task = keyof typeof tasks;
-export type Media = AiMedia;
 
 function activeAi(config: GenerationConfig) {
   const openAiKey = config.OPENAI_API_KEY?.trim();
@@ -152,14 +151,14 @@ export async function generate<K extends Task>(
   config: GenerationConfig,
   task: K,
   text: string,
-  media?: Media,
+  media?: AiMedia,
 ): Promise<z.infer<(typeof tasks)[K]['schema']>> {
   const definition = tasks[task];
   return await requestGeneration(config, definition.prompt, definition.schema, text, media, task) as z.infer<(typeof tasks)[K]['schema']>;
 }
 
 async function requestGeneration<S extends z.ZodType>(
-  config: GenerationConfig, prompt: string, schema: S, text: string, media?: Media, task?: Task,
+  config: GenerationConfig, prompt: string, schema: S, text: string, media?: AiMedia, task?: Task,
 ): Promise<z.infer<S>> {
   const active = activeAi(config);
   if (!active) throw new ApiError(503, 'Máy chủ chưa cấu hình dịch vụ AI.');
@@ -190,7 +189,7 @@ async function requestGeneration<S extends z.ZodType>(
 }
 
 async function requestGemini(
-  key: string, model: string, instruction: string, text: string, media: Media | undefined, signal: AbortSignal,
+  key: string, model: string, instruction: string, text: string, media: AiMedia | undefined, signal: AbortSignal,
 ) {
   const mediaPart = media && {
     data: media.data,

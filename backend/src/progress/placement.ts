@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { ApiError, ok } from '../http.js';
-import { recordStudy } from '../study/study.js';
+import { recordStudy } from './study-day.js';
 import { placementPrompts, placementQuestions, placementVersion, scorePlacement, startingBand } from './placement-bank.js';
 
 const review = { select: { id: true, teacherReview: { select: { publishedAt: true, placementBand: true } } } } as const;

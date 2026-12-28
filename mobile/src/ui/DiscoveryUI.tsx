@@ -49,9 +49,7 @@ export function SearchBox({
   onChange,
   onSubmit,
   clear,
-  autoFocus,
 }: {
-  autoFocus?: boolean;
   label: string;
   submitLabel?: string;
   placeholder: string;
@@ -73,7 +71,6 @@ export function SearchBox({
         <Ionicons name="search-outline" size={21} color={c.purpleDark} />
       </Pressable>
       <TextInput
-        autoFocus={autoFocus}
         accessibilityLabel={label}
         value={value}
         onChangeText={onChange}

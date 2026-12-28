@@ -5,7 +5,8 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { ApiError, ok } from '../http.js';
 import { generate } from '../services/learning-services.js';
-import { recordStudy, readAudio } from './study.js';
+import { recordStudy } from '../progress/study-day.js';
+import { readAudio } from './audio.js';
 import type { Config } from '../config.js';
 
 const numeric = z.coerce.number().int().positive().max(2147483647);

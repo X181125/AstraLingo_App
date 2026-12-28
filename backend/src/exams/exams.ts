@@ -1,4 +1,5 @@
-import { recordStudy } from '../study/study.js';
+import { ok } from '../http.js';
+import { recordStudy } from '../progress/study-day.js';
 import { officialPapers } from "./official-papers.js";
 import { liveQuizzes, loadLiveQuiz, soundSets } from "./grammar-exam.js";
 import { createHash } from "node:crypto";
@@ -11,7 +12,6 @@ type Question = { recording?: {audio:string; sourceUrl:string; license:{name:str
 type Exam = { paper?: (typeof officialPapers)[number]["paper"]; savedSet?: boolean; id: string; title: string; tags: string[]; durationMin: number; audio: string | null; passage: string; questions: Question[] };
 const catalog: Exam[] = officialPapers;
 const reserve: Exam[] = reserved;
-const ok = (res: Response, data: unknown) => res.json({success:true,data});
 const failure = (res: Response, status: number, message: string) =>
   res.status(status).json({error:{status,message}});
 
@@ -88,7 +88,7 @@ export function examRoutes(prisma: PrismaClient, authenticateToken: RequestHandl
   }
 
   router.get("/", (_req, res) => ok(res, [...catalog.map(summary), ...liveQuizzes]));
-  router.get("/history", authenticateToken, async (req, res) => {
+  router.get("/history", authenticateToken, async (_req, res) => {
     const rows = await prisma.examAttempt.findMany({ where: { userId: res.locals.user.id }, orderBy: { startedAt: "desc" }, take: 100 });
     const attempts = await Promise.all(rows.map(current));
     ok(res, attempts.map(a => ({ id: a.id, examId: a.examId, title: (a.snapshot as unknown as Exam).title,

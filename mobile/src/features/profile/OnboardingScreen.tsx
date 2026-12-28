@@ -1,17 +1,12 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '@/ui/typography';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/ui/UI';
-import {
-  ActionNotice,
-  Copy,
-  Panel,
-  Section,
-  useAction,
-} from '@/ui/Learning';
+import { useAction } from '@/core/useAction';
+import { ActionNotice, Copy, Panel, Section } from '@/ui/Learning';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import { languageName, languages, levels } from '@/models/learning';

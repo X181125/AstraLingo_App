@@ -1,10 +1,8 @@
-import { Brand } from '@/ui/UI';
 import { Artwork } from '@/ui/Artwork';
-import React from 'react';
 import { Redirect, router } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '@/core/auth';
-import { Button, Notice } from '@/ui/UI';
+import { Brand, Button, Notice } from '@/ui/UI';
 
 export default function Index() {
   const auth = useAuth();

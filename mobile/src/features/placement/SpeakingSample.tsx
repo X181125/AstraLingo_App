@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/ui/UI';
-import { ActionNotice, Copy, Panel, useAction } from '@/ui/Learning';
+import { useAction } from '@/core/useAction';
+import { ActionNotice, Copy, Panel } from '@/ui/Learning';
 import { Recorder } from '@/ui/PracticeAudio';
 import { uploadRecording, type Recording } from '@/core/audio';
 import { useAuth } from '@/core/auth';

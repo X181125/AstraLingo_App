@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '@/ui/typography';
 import { DiscoveryRow, type IconName } from '@/ui/DiscoveryUI';
-import { LearningScreen, Section } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { Section } from '@/ui/Learning';
 import { heading, useAppColors } from '@/ui/theme';
 
 type Item = [title: string, detail: string, icon: IconName, path: string];

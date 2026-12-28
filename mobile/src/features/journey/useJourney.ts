@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useFocusedData } from '@/ui/Learning';
+import { useFocusedData } from '@/core/useFocusedData';
 import { useAuth } from '@/core/auth';
 import type { Journey } from './journey';
 

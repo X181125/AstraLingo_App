@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { ApiError, createApiClient, type ApiOptions } from './api-client';
-export { ApiError } from './api-client';
+export { ApiError };
 
 const host = Constants.expoConfig?.hostUri?.split(':')[0];
 const webHost = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hostname : null;

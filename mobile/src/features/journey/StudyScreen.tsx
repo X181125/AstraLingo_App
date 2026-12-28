@@ -1,5 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActionNotice, Copy, LearningScreen, Panel, Pending, useAction } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { ActionNotice, Copy, Panel, Pending } from '@/ui/Learning';
 import { LessonLibrary } from '@/features/practice/LessonLibrary';
 import { MilestoneCard } from './MilestoneCard';
 import { Button } from '@/ui/UI';

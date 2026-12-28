@@ -1,15 +1,8 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import {
-  Choice,
-  Choices,
-  Copy,
-  LearningScreen,
-  Panel,
-  Pending,
-  Section,
-  useFocusedData,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Choice, Choices, Copy, Panel, Pending, Section } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
 import type { Deck, Page } from '@/models/learning';
 

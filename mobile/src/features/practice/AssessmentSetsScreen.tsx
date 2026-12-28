@@ -3,18 +3,10 @@ import { Text } from '@/ui/typography';
 import { useAppColors } from '@/ui/theme';
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  LearningScreen,
-  Section,
-  Panel,
-  Copy,
-  Input,
-  Choice,
-  Pending,
-  ActionNotice,
-  useAction,
-  useFocusedData,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Section, Panel, Copy, Input, Choice, Pending, ActionNotice } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
 import { useAuth } from '@/core/auth';
 import { api } from '@/core/api';

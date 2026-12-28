@@ -1,10 +1,9 @@
-import React from 'react';
 import Svg, { Circle, Ellipse, Path, Rect, G } from 'react-native-svg';
 
 export function Artwork({ kind = 'planet', size = 150, dark = false }: { kind?: string; size?: number; dark?: boolean }) {
   const purple = dark ? '#D8C9FF' : '#8970D9';
   return <Svg width={size} height={size} viewBox="0 0 200 200" accessibilityElementsHidden>
-    <Circle cx="98" cy="103" r="76" fill={dark ? '#FFFFFF' : '#FFFFFF'} opacity={dark ? .07 : .35} />
+    <Circle cx="98" cy="103" r="76" fill="#FFFFFF" opacity={dark ? .07 : .35} />
     <Path d="M31 39v12M25 45h12M162 143v14M155 150h14" stroke={purple} strokeWidth="3" strokeLinecap="round" />
     <Circle cx="158" cy="39" r="4" fill="#F3BD70" /><Circle cx="38" cy="155" r="3" fill={purple} />
     {kind === 'planet' && <G rotation="-22" origin="100,100">

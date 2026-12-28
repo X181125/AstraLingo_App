@@ -1,7 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { Button } from '@/ui/UI';
-import { ActionNotice, Answers, Copy, LearningScreen, Panel, Pending, Questions, Section, useAction, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Answers, Questions } from './PracticeQuestions';
+import { ActionNotice, Copy, Panel, Pending, Section } from '@/ui/Learning';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import { duration, type AnswerResult, type Question } from '@/models/learning';

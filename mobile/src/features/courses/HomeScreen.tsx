@@ -1,5 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { LearningScreen, Pending } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { Pending } from '@/ui/Learning';
 import { DiscoveryRow } from '@/ui/DiscoveryUI';
 import { HomeHeader, JourneyOverview } from '@/features/journey/JourneyOverview';
 import { useAuth } from '@/core/auth';

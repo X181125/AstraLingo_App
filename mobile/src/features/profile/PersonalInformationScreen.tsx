@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { LearningScreen, Copy, Section, Panel } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { Copy, Section, Panel } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
 import { useAuth } from '@/core/auth';
 export default function Information() {

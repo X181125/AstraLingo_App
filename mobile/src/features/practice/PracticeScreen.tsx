@@ -4,22 +4,21 @@ import { LanguageCoach } from './LanguageCoach';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { useAppColors } from '@/ui/theme';
+import { Answers, Questions } from './PracticeQuestions';
 import {
   ActionNotice,
-  Answers,
   Choices,
   Choice,
   Copy,
   Highlighted,
   Input,
-  LearningScreen,
   Panel,
   Pending,
-  Questions,
   Section,
-  useAction,
-  useFocusedData,
-  useLearningColors,
 } from '@/ui/Learning';
 import { Listen, Recorder } from '@/ui/PracticeAudio';
 import { Button } from '@/ui/UI';
@@ -94,7 +93,7 @@ export function PracticeContent({
   const [meaning, setMeaning] = useState('');
   const [report, setReport] = useState(false);
   const [reason, setReason] = useState('');
-  const c = useLearningColors();
+  const c = useAppColors();
   const objective = ['READING', 'LISTENING'].includes(lesson.contentType);
   const writing = lesson.contentType === 'WRITING';
   const speaking = lesson.contentType === 'SPEAKING';

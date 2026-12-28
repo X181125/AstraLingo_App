@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { DiscoveryRow, skillVisuals, type IconName } from '@/ui/DiscoveryUI';
-import { Copy, LearningScreen, Pending, Section, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Copy, Pending, Section } from '@/ui/Learning';
 import type { Category } from '@/models/types';
 
 const visuals: Record<string, { icon: IconName; background?: string; ink?: string }> = {

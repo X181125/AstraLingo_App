@@ -4,7 +4,7 @@ import { Prisma, type PrismaClient, type SpeechSegment } from '@prisma/client';
 import { z } from 'zod';
 import { ok, ApiError } from '../http.js';
 import { generate } from '../services/learning-services.js';
-import { readAudio } from './study.js';
+import { readAudio } from './audio.js';
 import type { Config } from '../config.js';
 
 const id = z.coerce.number().int().positive().max(2147483647);

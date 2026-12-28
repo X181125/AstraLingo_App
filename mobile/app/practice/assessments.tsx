@@ -1,1 +1,1 @@
-export { default, AssessmentWorkspace } from '@/features/practice/AssessmentSetsScreen';
+export { default } from '@/features/practice/AssessmentSetsScreen';

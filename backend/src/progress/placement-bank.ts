@@ -1,6 +1,6 @@
 export const placementVersion = 'english-entry-v1';
 export const placementBands = ['A1', 'A2', 'B1', 'B2'] as const;
-export type PlacementBand = typeof placementBands[number];
+type PlacementBand = typeof placementBands[number];
 type Skill = 'READING' | 'LISTENING';
 
 type Question = { text: string; options: string[]; answer: number };

@@ -1,11 +1,11 @@
 import { View } from 'react-native';
-import { Copy, Panel, Section, useLearningColors } from '@/ui/Learning';
+import { Copy, Panel, Section } from '@/ui/Learning';
 import { Text } from '@/ui/typography';
-import { heading } from '@/ui/theme';
+import { heading, useAppColors } from '@/ui/theme';
 import type { WritingReview } from '@/models/writing-reviews';
 
 export function OfficialWritingReview({ review, speaking = false }: { review: WritingReview; speaking?: boolean }) {
-  const c = useLearningColors();
+  const c = useAppColors();
   return (
     <Section title="Kết quả chính thức">
       <View style={{ backgroundColor: c.lavender, borderRadius: 16, padding: 16, gap: 5 }}>

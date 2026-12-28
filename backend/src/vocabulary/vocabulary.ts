@@ -5,7 +5,7 @@ import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { ApiError, ok } from '../http.js';
 import { aiCapabilities, flashcard, generate } from '../services/learning-services.js';
-import { recordStudy } from '../study/study.js';
+import { recordStudy } from '../progress/study-day.js';
 import type { Config } from '../config.js';
 
 const id = z.string().min(1).max(128);
@@ -14,7 +14,7 @@ const text = z.string().trim().min(1).max(10_000);
 const rating = z.enum(['again', 'hard', 'good', 'easy']);
 const dayMs = 86_400_000;
 
-export function schedule(previousBox: number, answer: z.infer<typeof rating>, now: Date) {
+function schedule(previousBox: number, answer: z.infer<typeof rating>, now: Date) {
   const box = answer === 'again' ? 1 : answer === 'hard' ? previousBox : Math.min(10, previousBox + (answer === 'easy' ? 2 : 1));
   const days = ({ again: 0, hard: 1, good: box * 2, easy: box * 4 })[answer];
   return { box, nextReview: new Date(now.valueOf() + days * dayMs), reviewedAt: now };

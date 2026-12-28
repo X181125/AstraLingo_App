@@ -1,5 +1,5 @@
 import { trackAi } from '../services/ai-audit.js';
-import { readAudio } from './study.js';
+import { readAudio } from './audio.js';
 import { Router, type RequestHandler } from 'express';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';

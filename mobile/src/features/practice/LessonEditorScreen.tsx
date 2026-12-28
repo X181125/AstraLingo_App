@@ -1,18 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  ActionNotice,
-  Choice,
-  Choices,
-  Copy,
-  Input,
-  LearningScreen,
-  Panel,
-  Pending,
-  Section,
-  useAction,
-  useFocusedData,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { ActionNotice, Choice, Choices, Copy, Input, Panel, Pending, Section } from '@/ui/Learning';
 import { Recorder, Listen } from '@/ui/PracticeAudio';
 import { Button } from '@/ui/UI';
 import { api } from '@/core/api';

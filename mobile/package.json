@@ -6,7 +6,9 @@
   "scripts": {
     "start": "expo start --lan",
     "web": "expo start --web --port 8081",
-    "android": "expo start --android",
+    "android": "expo start --lan --android",
+    "ios": "expo start --lan --ios",
+    "android:prepare": "expo prebuild --platform android --no-install",
     "typecheck": "tsc --noEmit",
     "export:web": "expo export --platform web",
     "test": "tsx --test test/*.test.ts"
@@ -22,7 +24,6 @@
     "expo-file-system": "~19.0.24",
     "expo-font": "~14.0.12",
     "expo-image-picker": "~17.0.11",
-    "expo-linear-gradient": "~15.0.8",
     "expo-linking": "~8.0.12",
     "expo-router": "~6.0.24",
     "expo-secure-store": "~15.0.8",

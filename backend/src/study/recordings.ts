@@ -4,7 +4,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { ApiError, ok } from '../http.js';
-import { readAudio, storeAudio } from './study.js';
+import { MAX_AUDIO_BYTES, readAudio, storeAudio } from './audio.js';
 import type { Config } from '../config.js';
 
 const key = z.coerce.number().int().positive().max(2147483647);
@@ -53,7 +53,7 @@ export function recordingRoutes(
     throw new ApiError(403, 'Liên kết đã hết hạn hoặc không hợp lệ.');
   }
   const upload = multer({
-    limits: { files: 1, fields: 3, fileSize: 4194304 },
+    limits: { files: 1, fields: 3, fileSize: MAX_AUDIO_BYTES },
     storage: multer.memoryStorage(),
   }).single('file');
   router.post(
@@ -176,7 +176,7 @@ export function recordingRoutes(
       .object({
         fileName: z.string().min(1).max(150),
         mimeType: mime,
-        fileSize: z.number().int().min(0).max(4194304).nullish(),
+        fileSize: z.number().int().min(0).max(MAX_AUDIO_BYTES).nullish(),
         source: z.string().max(40).default('MICROPHONE'),
         isPrimary: z.boolean().default(false),
       })
@@ -206,7 +206,7 @@ export function recordingRoutes(
   router.put(
     '/speech-upload/:id',
     mediaLimit,
-    express.raw({ type: () => true, limit: '4mb' }),
+    express.raw({ type: () => true, limit: MAX_AUDIO_BYTES }),
     async (req, res) => {
       const id = key.parse(req.params.id);
       verify(req.query.ticket, id, 'upload');

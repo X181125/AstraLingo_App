@@ -6,7 +6,7 @@ const topics = [
   { id: "english-words", title: "English Vocabulary Quiz", topic: "Vocabulary", count: 12, tag: "topic:words" },
   { id: "english-idioms", title: "English Idioms Quiz", topic: "Idioms", count: 8, tag: "topic:idioms-and-phrases" },
 ];
-export const readingSummary = { id: "science-reading", title: "Science Reading Comprehension", tags: ["Reading", "English"], durationMin: 15, questions: 10 };
+const readingSummary = { id: "science-reading", title: "Science Reading Comprehension", tags: ["Reading", "English"], durationMin: 15, questions: 10 };
 const listeningSummary = {id:"english-listening", title:"English Listening Quiz", tags:["Listening","English"], durationMin:6, questions:6};
 export const liveQuizzes = [
   ...topics.map(t => ({id: t.id, title: t.title, tags:[t.topic,"English"], durationMin:t.count, questions:t.count})),

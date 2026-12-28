@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { View, useWindowDimensions } from 'react-native';
-import {
-  ActionNotice, Copy, Input, LearningScreen, Panel, Pending, Section, useAction, useFocusedData,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { ActionNotice, Copy, Input, Panel, Pending, Section } from '@/ui/Learning';
 import { OfficialWritingReview } from './OfficialWritingReview';
 import { Button } from '@/ui/UI';
 import { api } from '@/core/api';

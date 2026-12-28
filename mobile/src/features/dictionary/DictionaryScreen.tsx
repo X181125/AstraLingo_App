@@ -1,18 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Text } from '@/ui/typography';
 import * as ImagePicker from 'expo-image-picker';
-import {
-  ActionNotice,
-  Copy,
-  LearningScreen,
-  Panel,
-  Pending,
-  Section,
-  useAction,
-  useFocusedData,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { ActionNotice, Copy, Panel, Pending, Section } from '@/ui/Learning';
 import { DiscoveryRow, IconTile, SearchBox } from '@/ui/DiscoveryUI';
 import { Button } from '@/ui/UI';
 import { api } from '@/core/api';

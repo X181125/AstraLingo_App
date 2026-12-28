@@ -7,7 +7,8 @@ import { trackAi } from '../services/ai-audit.js';
 import type { Config } from '../config.js';
 import { ApiError, ok } from '../http.js';
 import { aiCapabilities, generate } from '../services/learning-services.js';
-import { generateProductiveFeedback, readAudio, teacherReviewResult } from '../study/study.js';
+import { readAudio } from '../study/audio.js';
+import { generateProductiveFeedback, teacherReviewResult } from '../study/feedback.js';
 import { isPlacementLesson } from '../progress/placement.js';
 
 const id = z.string().min(1).max(128);

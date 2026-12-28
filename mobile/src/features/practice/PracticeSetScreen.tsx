@@ -1,18 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { LearningScreen, Panel, Copy, Pending, useFocusedData } from '@/ui/Learning';
-import { Button } from '@/ui/UI';
+import { useFocusedData } from '@/core/useFocusedData';
 import type { Practice } from '@/models/learning';
-export default function SetDetail() {
+import { LearningScreen } from '@/ui/LearningScreen';
+import { Copy, Panel, Pending } from '@/ui/Learning';
+import { Button } from '@/ui/UI';
+
+export function PracticeSetScreen({ skill }: { skill: 'reading' | 'listening' }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const result = useFocusedData<Practice>('/study/lessons/' + encodeURIComponent(id));
   return (
-    <LearningScreen title="Reading Set" back>
+    <LearningScreen title={skill === 'reading' ? 'Reading Set' : 'Listening Set'} back>
       <Pending {...result} />
       {result.data && (
         <Panel>
           <Copy>{result.data.title}</Copy>
           <Copy>{result.data.preview}</Copy>
-          <Button label="Start Session" onPress={() => router.push('/study/content/reading/' + id)} />
+          <Button label="Start Session" onPress={() => router.push(`/study/content/${skill}/${id}`)} />
         </Panel>
       )}
     </LearningScreen>

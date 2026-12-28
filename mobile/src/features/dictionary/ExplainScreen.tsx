@@ -1,14 +1,8 @@
 import { useState } from 'react';
-import {
-  LearningScreen,
-  Input,
-  Copy,
-  Panel,
-  Pending,
-  ActionNotice,
-  useFocusedData,
-  useAction,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { useAction } from '@/core/useAction';
+import { Input, Copy, Panel, Pending, ActionNotice } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';

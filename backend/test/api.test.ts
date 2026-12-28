@@ -326,6 +326,9 @@ test('quiz deadlines, Leitner review, audio privacy and rotating refresh integra
   await request(instance).post(cardPath).set(ownerHeaders).send({ answer: 'good' }).expect(409);
   await request(instance).post(deckPath + '/clone').set(otherHeaders).expect(201);
 
+  await request(instance).post('/api/study/audio').set(ownerHeaders)
+    .send({ mimeType: 'audio/wav', data: Buffer.from('not a WAV recording').toString('base64') }).expect(400);
+  assert.equal(await db.studyMedia.count({ where: { ownerId: owner.user.id } }), 0);
   const media = (await request(instance).post('/api/study/audio').set(ownerHeaders)
     .send({ mimeType: 'audio/wav', data: Buffer.from('RIFF0000WAVEfmt ').toString('base64') }).expect(201)).body.data;
   await request(instance).get(`/api/study/audio/${media.id}`).set(otherHeaders).expect(404);

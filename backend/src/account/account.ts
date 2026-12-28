@@ -7,7 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { ApiError, ok } from '../http.js';
 import { privateBucket } from '../services/learning-services.js';
-import { studyDate } from '../study/study.js';
+import { studyDate } from '../progress/study-day.js';
 import { cefrLevels, detachPlacement, lockLearner } from '../progress/learner-level.js';
 import type { Config } from '../config.js';
 
@@ -35,7 +35,7 @@ const flowCookie = 'astra_oauth';
 type SessionUser = Prisma.UserGetPayload<{ select: typeof sessionUser }>;
 type Db = Prisma.TransactionClient;
 
-export async function issueSession(db: Db, config: Config, user: SessionUser, expiresAt = new Date(Date.now() + days), lifetime = 15 * 60) {
+async function issueSession(db: Db, config: Config, user: SessionUser, expiresAt = new Date(Date.now() + days), lifetime = 15 * 60) {
   const { tokenVersion, ...safe } = user;
   const refreshToken = random();
   await db.refreshSession.create({ data: { digest: digest(refreshToken), userId: user.id, version: tokenVersion, expiresAt } });

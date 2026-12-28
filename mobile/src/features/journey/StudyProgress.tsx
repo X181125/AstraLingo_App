@@ -1,5 +1,5 @@
-import React from 'react';
-import { Copy, Panel, Pending, Section, useFocusedData } from '@/ui/Learning';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Copy, Panel, Pending, Section } from '@/ui/Learning';
 import { skillName, type Skill } from '@/models/learning';
 
 type Progress = {

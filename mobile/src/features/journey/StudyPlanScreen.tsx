@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { LearningScreen } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
 import { StudyProgress } from './StudyProgress';
 import { Button } from '@/ui/UI';
 export default function Plan() {

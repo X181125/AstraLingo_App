@@ -26,7 +26,6 @@ button, .button {
 button:hover, .button:hover { filter: brightness(.94); }
 button:disabled { opacity: .55; cursor: default; }
 .secondary { background: #edf3fe; color: #25487c; border-color: #d5e3fc; }
-.text-button { border: 0; background: transparent; color: var(--blue); padding-inline: .5rem; }
 input, textarea, select {
   min-width: 0; min-height: 44px; width: 100%; border: 1px solid #bfcee4; border-radius: 9px;
   color: #172641; background: #fff; padding: .55rem .75rem;

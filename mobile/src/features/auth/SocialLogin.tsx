@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { api } from '@/core/api';
 import { saveOrigin } from './social';
 import { Button, Notice } from '@/ui/UI';
-import { useAction } from '@/ui/Learning';
+import { useAction } from '@/core/useAction';
 
 type Provider = 'google' | 'facebook';
 type Flow = { id: string; proof: string; url: string };

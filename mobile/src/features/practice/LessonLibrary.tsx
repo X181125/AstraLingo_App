@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button } from '@/ui/UI';
-import { Choice, Copy, LearningScreen, Pending, Section, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Choice, Copy, Pending, Section } from '@/ui/Learning';
 import { DiscoveryRow, SearchBox, Segments, skillVisuals } from '@/ui/DiscoveryUI';
 import { skillName, skills, type Page, type Skill, type StudyLesson } from '@/models/learning';
 

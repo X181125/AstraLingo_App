@@ -3,19 +3,10 @@ import { View } from 'react-native';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import type { AnswerResult, CardInput, Deck, EditableQuestion, Page } from '@/models/learning';
-import {
-  ActionNotice,
-  Answers,
-  Choice,
-  Copy,
-  Input,
-  Panel,
-  Pending,
-  Questions,
-  Section,
-  useAction,
-  useFocusedData,
-} from '@/ui/Learning';
+import { useAction } from '@/core/useAction';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Answers, Questions } from './PracticeQuestions';
+import { ActionNotice, Choice, Copy, Input, Panel, Pending, Section } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
 
 const draftTools = [

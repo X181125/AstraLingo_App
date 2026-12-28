@@ -12,17 +12,16 @@ import {
 import { Text, TextInput } from './typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-
 import { colors as c, heading, useAppColors } from './theme';
 
-export function Brand({ small = false }: { small?: boolean }) {
+export function Brand() {
   const c = useAppColors();
   return (
     <View style={{ flexDirection: 'row', gap: 9, alignItems: 'center' }}>
       <View
         style={{
-          width: small ? 31 : 37,
-          height: small ? 31 : 37,
+          width: 37,
+          height: 37,
           borderRadius: 12,
           backgroundColor: '#1252B6',
           alignItems: 'center',
@@ -30,9 +29,9 @@ export function Brand({ small = false }: { small?: boolean }) {
           transform: [{ rotate: '-7deg' }],
         }}
       >
-        <Ionicons name="sparkles" size={small ? 18 : 22} color="white" />
+        <Ionicons name="sparkles" size={22} color="white" />
       </View>
-      <Text style={{ fontFamily: heading, fontSize: small ? 23 : 27, color: c.ink, letterSpacing: -0.6 }}>
+      <Text style={{ fontFamily: heading, fontSize: 27, color: c.ink, letterSpacing: -0.6 }}>
         astra<Text style={{ color: c.purpleDark }}>lingo</Text>
         <Text style={{ color: '#E6AE5E' }}>.</Text>
       </Text>
@@ -84,13 +83,11 @@ export function Field({
   label,
   icon,
   password,
-  error,
   ...props
 }: TextInputProps & {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   password?: boolean;
-  error?: string;
 }) {
   const [visible, setVisible] = useState(false),
     [focused, setFocused] = useState(false);
@@ -101,7 +98,6 @@ export function Field({
         style={[
           s.inputWrap,
           focused && { borderColor: c.purple, backgroundColor: '#FDFCFF' },
-          !!error && { borderColor: c.error },
         ]}
       >
         <Ionicons name={icon} size={19} color={focused ? c.purple : '#A29AAF'} />
@@ -125,7 +121,6 @@ export function Field({
           </Pressable>
         )}
       </View>
-      {!!error && <Text style={s.errorText}>{error}</Text>}
     </View>
   );
 }
@@ -229,15 +224,6 @@ export const s = StyleSheet.create({
     alignItems: 'flex-start',
   },
   noticeText: { color: c.error, fontSize: 13, lineHeight: 20, flex: 1 },
-  errorText: { color: c.error, fontSize: 12 },
-  back: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F0ECF7',
-    borderRadius: 13,
-  },
   link: { color: c.purpleDark, fontWeight: '600', fontSize: 14 },
   centerRow: {
     flexDirection: 'row',

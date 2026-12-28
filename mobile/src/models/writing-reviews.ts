@@ -8,7 +8,7 @@ export type WritingReview = {
   publishedAt: string | null;
 };
 
-export type WritingSubmission = {
+type WritingSubmission = {
   id: string;
   publicId: number;
   lesson: { id: string; title: string };

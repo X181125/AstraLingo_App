@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { DiscoveryRow } from '@/ui/DiscoveryUI';
-import { Copy, Pending, Section, useFocusedData } from '@/ui/Learning';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Copy, Pending, Section } from '@/ui/Learning';
 
 type Recommendation = {
   id: number;

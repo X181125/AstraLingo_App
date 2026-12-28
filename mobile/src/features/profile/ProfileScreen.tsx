@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import { Text } from '@/ui/typography';
 import { useFocusEffect, router } from 'expo-router';
@@ -6,19 +6,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/core/auth';
 import { api, ApiError } from '@/core/api';
 import type { Enrollment } from '@/models/types';
-import { heading } from '@/ui/theme';
+import { heading, useAppColors } from '@/ui/theme';
 import { Button, Notice } from '@/ui/UI';
 import { StudyProgress } from '@/features/journey/StudyProgress';
-import { Copy, LearningScreen, Panel, Section, useLearningColors } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { Copy, Panel, Section } from '@/ui/Learning';
 import { DiscoveryRow, type IconName } from '@/ui/DiscoveryUI';
-import { languageName } from '@/models/learning';
 
 const localHost = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hostname : '';
 const adminPortalUrl = process.env.EXPO_PUBLIC_ADMIN_URL?.trim()
   || (['localhost', '127.0.0.1', '[::1]'].includes(localHost) ? 'http://' + localHost + ':18089/' : '');
 
 export default function Profile() {
-  const c = useLearningColors();
+  const c = useAppColors();
   const auth = useAuth();
   const [courses, setCourses] = useState<Enrollment[]>([]),
     [error, setError] = useState(''),

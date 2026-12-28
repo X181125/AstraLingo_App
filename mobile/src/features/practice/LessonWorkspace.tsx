@@ -1,24 +1,16 @@
 import { View } from 'react-native';
 import { useState } from 'react';
 import { router } from 'expo-router';
-import {
-  LearningScreen,
-  Section,
-  Choice,
-  Copy,
-  Panel,
-  Input,
-  ActionNotice,
-  Pending,
-  Highlighted,
-  useFocusedData,
-  useAction,
-} from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { useAction } from '@/core/useAction';
+import { Section, Choice, Copy, Panel, Input, ActionNotice, Pending, Highlighted } from '@/ui/Learning';
 import { DiscoveryRow } from '@/ui/DiscoveryUI';
 import { Button } from '@/ui/UI';
 import { Listen } from '@/ui/PracticeAudio';
 import { RelatedListening } from './RelatedListening';
 import { LanguageCoach } from './LanguageCoach';
+import { AssessmentWorkspace } from './AssessmentSetsScreen';
 import { PracticeContent } from './PracticeScreen';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
@@ -213,7 +205,7 @@ export function LessonWorkspace({
     </LearningScreen>
   );
 }
-import { AssessmentWorkspace } from './AssessmentSetsScreen';
+
 function ManageTranscript({ lesson }: { lesson: Practice }) {
   const { token, user } = useAuth(),
     action = useAction();

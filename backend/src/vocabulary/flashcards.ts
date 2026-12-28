@@ -3,7 +3,7 @@ import type { PrismaClient, Card, Deck, CardReview, Prisma } from '@prisma/clien
 import { z } from 'zod';
 import { ok, ApiError } from '../http.js';
 import { reviewCard } from './vocabulary.js';
-import { studyDate } from '../study/study.js';
+import { studyDate } from '../progress/study-day.js';
 
 const number = z.coerce.number().int().min(1).max(2147483647);
 const short = z.string().trim().min(1).max(180);

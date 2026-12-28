@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { LearningScreen, Pending, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Pending } from '@/ui/Learning';
 import { PlacementExam } from './PlacementExam';
 import { PlacementResult } from './PlacementResult';
 import { useAuth } from '@/core/auth';

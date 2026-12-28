@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AuthShell, Button, Notice } from '@/ui/UI';
-import { useAction } from '@/ui/Learning';
+import { useAction } from '@/core/useAction';
 import { useAuth } from '@/core/auth';
 import { readOrigin, removeOrigin } from './social';
 

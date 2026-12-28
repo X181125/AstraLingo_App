@@ -2,7 +2,9 @@ import { View } from 'react-native';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { DiscoveryRow, SearchBox, Segments, skillVisuals } from '@/ui/DiscoveryUI';
-import { LearningScreen, Panel, Copy, Section, Choice, Pending, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Panel, Copy, Section, Choice, Pending } from '@/ui/Learning';
 import { CourseCard } from './CourseCard';
 import { Button } from '@/ui/UI';
 import type { Course } from '@/models/types';
@@ -82,7 +84,7 @@ function SearchResults({ q = '', category, label, scope }: { q?: string; categor
       )}
       <Pending {...result} />
       {active === 'courses' && courses.data?.items.map((course) => (
-        <CourseCard key={course.id} course={course} width="100%" />
+        <CourseCard key={course.id} course={course} />
       ))}
       {active === 'lessons' && lessons.data?.items.map((lesson) => (
         <DiscoveryRow

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { LearningScreen, Copy, Panel, ActionNotice, useAction } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useAction } from '@/core/useAction';
+import { Copy, Panel, ActionNotice } from '@/ui/Learning';
 import { Button, Notice } from '@/ui/UI';
 import { useAuth } from '@/core/auth';
 import { api } from '@/core/api';

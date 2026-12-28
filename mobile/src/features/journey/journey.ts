@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import type { IconName } from '@/ui/DiscoveryUI';
 
-export type JourneySkill = 'reading' | 'listening' | 'speaking' | 'writing';
-export type JourneyLesson = {
+type JourneySkill = 'reading' | 'listening' | 'speaking' | 'writing';
+type JourneyLesson = {
   id: string; title: string; skill: JourneySkill; minutes: number;
   status: 'locked' | 'available' | 'completed' | 'in_review';
 };

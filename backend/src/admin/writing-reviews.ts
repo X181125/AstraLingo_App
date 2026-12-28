@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Config } from '../config.js';
 import { ApiError, ok } from '../http.js';
 import { aiCapabilities } from '../services/learning-services.js';
-import { generateProductiveFeedback, teacherReviewResult } from '../study/study.js';
+import { generateProductiveFeedback, teacherReviewResult } from '../study/feedback.js';
 import { requireAdmin } from './admin-access.js';
 import { saveAdminAnalysis } from './admin-ai.js';
 import { lockLearner } from '../progress/learner-level.js';

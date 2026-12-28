@@ -1,1 +1,5 @@
-export { default } from '@/features/practice/ListeningSetScreen';
+import { PracticeSetScreen } from '@/features/practice/PracticeSetScreen';
+
+export default function ListeningSet() {
+  return <PracticeSetScreen skill="listening" />;
+}

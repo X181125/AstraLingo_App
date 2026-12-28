@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/ui/typography';
 import { Redirect, router } from 'expo-router';

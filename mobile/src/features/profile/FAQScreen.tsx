@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { LearningScreen, Copy, Panel, Choice } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { Copy, Panel, Choice } from '@/ui/Learning';
 const entries = [
   ['Where are my scores?', 'Open Exam history in Online Exam to see submitted papers and quizzes.'],
   [

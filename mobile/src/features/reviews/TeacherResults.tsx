@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { DiscoveryRow } from '@/ui/DiscoveryUI';
-import { Copy, LearningScreen, Panel, Pending, Section, useFocusedData } from '@/ui/Learning';
+import { LearningScreen } from '@/ui/LearningScreen';
+import { useFocusedData } from '@/core/useFocusedData';
+import { Copy, Panel, Pending, Section } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
 import type { Page } from '@/models/learning';
 import type { WritingResult, WritingResultItem } from '@/models/writing-reviews';
-
 import { Listen } from '@/ui/PracticeAudio';
 import { OfficialWritingReview } from './OfficialWritingReview';
 

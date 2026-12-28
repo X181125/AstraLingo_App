@@ -13,7 +13,8 @@ import {
 import * as Speech from 'expo-speech';
 import * as Documents from 'expo-document-picker';
 import { Button } from './UI';
-import { ActionNotice, Choice, Copy, Highlighted, Section, useAction } from './Learning';
+import { useAction } from '@/core/useAction';
+import { ActionNotice, Choice, Copy, Highlighted, Section } from './Learning';
 import { useAuth } from '@/core/auth';
 import { getPlayback, readRecording, type Recording } from '@/core/audio';
 import { duration, type Transcript } from '@/models/learning';
