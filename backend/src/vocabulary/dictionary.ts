@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { localDictionary } from '../services/learning-services.js';
+import { localDictionary } from './word-examples.js';
 import { ApiError } from '../http.js';
 
 type Entry = { word: string; meaning: string; example: string };

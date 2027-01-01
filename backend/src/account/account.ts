@@ -6,7 +6,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { ApiError, ok } from '../http.js';
-import { privateBucket } from '../services/learning-services.js';
+import { privateBucket } from '../services/media-storage.js';
 import { studyDate } from '../progress/study-day.js';
 import { cefrLevels, detachPlacement, lockLearner } from '../progress/learner-level.js';
 import type { Config } from '../config.js';

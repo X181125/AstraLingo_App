@@ -8,6 +8,7 @@ type Operation = {
   public?: boolean;
   body?: { schema: Schema; required?: boolean };
   response?: Schema;
+  raw?: Record<string, unknown>;
   parameters?: Record<string, unknown>[];
   statuses?: number[];
   ai?: boolean;
@@ -101,7 +102,7 @@ function document(method: Method, path: string, operation: Operation) {
       [...statuses].map((status) => [
         String(status),
         status < 400
-          ? { description: status === 201 ? 'Đã tạo' : 'Thành công', content: json(response) }
+          ? { description: status === 201 ? 'Đã tạo' : 'Thành công', content: operation.raw ?? json(response) }
           : { $ref: '#/components/responses/Error' },
       ]),
     ),
@@ -338,15 +339,15 @@ document('get', '/exams', {
   public: true,
   response: array(sampleObject),
 });
-document('post', '/exams/{id}/start', { summary: 'Bắt đầu lượt thi', statuses: [200, 201, 404] });
+document('post', '/exams/{id}/start', { summary: 'Bắt đầu hoặc mở lại lượt thi', statuses: [200, 404, 503] });
 document('put', '/exams/attempts/{id}/answers', {
-  summary: 'Lưu câu trả lời trong lượt thi',
-  statuses: [200, 404, 409],
+  summary: 'Lưu đáp án. Nếu revision đã cũ, trả lại lượt hiện tại',
+  statuses: [200, 404],
   body: requestBody(object({ question: integer, choice: integer, revision: integer })),
 });
 document('post', '/exams/attempts/{id}/submit', {
   summary: 'Nộp đề và nhận điểm',
-  statuses: [200, 404, 409],
+  statuses: [200, 404],
 });
 
 const journeyLevel = choice(...cefrLevels);
@@ -365,6 +366,71 @@ document('post', '/journey/advance', { summary: 'Mở trình độ kế tiếp s
   body: requestBody(object({ level: journeyLevel })), response: journey });
 document('get', '/me/courses', { summary: 'Tìm khóa học ở trình độ hiện tại', parameters: [query, page] });
 document('get', '/me/categories', { summary: 'Danh mục có khóa học ở trình độ hiện tại' });
+
+document('get', '/auth/me', { summary: 'Hồ sơ của phiên đăng nhập hiện tại' });
+document('post', '/auth/logout', { summary: 'Thu hồi phiên làm mới', public: true,
+  body: requestBody(object({ refreshToken: string })), response: object({ signedOut: { const: true } }) });
+document('get', '/auth/social/providers', { summary: 'Các nhà cung cấp OAuth đang bật', public: true, response: array(string) });
+document('get', '/me/enrollments', { summary: 'Các khóa tiếng Anh đã ghi danh', response: array(sampleObject) });
+document('get', '/study/lessons/{id}/attempts', {
+  summary: 'Lịch sử bài luyện và điểm đã công bố của người dùng hiện tại', response: array(sampleObject), statuses: [200, 404],
+});
+document('post', '/study/lessons/{id}/assessment', {
+  summary: 'Nộp bài luyện nhanh theo thứ tự câu hỏi', statuses: [201, 404],
+  body: requestBody(object({ answers: array({ ...integer, minimum: -1, maximum: 4 }) })),
+});
+document('post', '/study/lessons/{id}/submission', {
+  summary: 'Lưu nháp hoặc nộp Writing (text) hay Speaking (audioId). Gửi attemptId khi cập nhật nháp.',
+  statuses: [200, 201, 404, 409, 413],
+  body: requestBody(object({ text: { ...string, maxLength: 15000 }, audioId: string,
+    attemptId: string, submit: { type: 'boolean' } }, ['submit'])),
+});
+document('post', '/study/audio', {
+  summary: 'Tải bản ghi riêng trước khi nộp bài', statuses: [201, 413, 429, 502],
+  body: requestBody(object({ mimeType: choice('audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg'),
+    data: { ...string, contentEncoding: 'base64' } })),
+  response: object({ id: string, mimeType: string, provider: choice('database', 'supabase') }),
+});
+document('get', '/study/audio/{id}', {
+  summary: 'Nghe audio được cấp quyền', statuses: [200, 404, 502, 503],
+  response: { oneOf: [object({ mimeType: string, data: string }), object({ mimeType: string, url: string })] },
+});
+for (const skill of ['reading', 'listening']) {
+  const root = skill === 'reading' ? '/reading-passages/{publicId}' : '/listening-audios/{publicId}';
+  document('get', root + '/assessments', { summary: 'Danh sách bộ câu hỏi ' + skill, response: array(sampleObject), statuses: [200, 404] });
+  document('get', root + '/attempts/mine', { summary: 'Lịch sử lượt làm ' + skill, response: array(sampleObject), statuses: [200, 404] });
+  document('post', root + '/attempts', { summary: 'Tạo lượt với bản chụp bộ câu hỏi ' + skill,
+    statuses: [201, 404, 409], body: { required: false, schema: object({ assessmentId: positiveId }, []) } });
+  const attempt = '/' + skill + '-attempts/{publicId}';
+  document('get', attempt, { summary: 'Đọc lượt làm ' + skill + ' của người đăng nhập', statuses: [200, 404] });
+  const answers = array(object({ questionId: positiveId, selectedOptionId: positiveId, answerText: string }, ['questionId']));
+  for (const action of ['answers', 'submit']) {
+    document('patch', attempt + '/' + action, {
+      summary: (action === 'answers' ? 'Lưu lựa chọn ' : 'Nộp và chấm theo bản chụp ') + skill,
+      statuses: [200, 404, 409], body: { required: false, schema: object({ answers }, []) },
+    });
+  }
+}
+document('get', '/admin/learners', { summary: 'Giáo viên lọc học viên', parameters: [query, page,
+  { in: 'query', name: 'skill', schema: choice('SPEAKING', 'WRITING') }], statuses: [200, 403] });
+document('get', '/admin/learners/{id}', { summary: 'Hồ sơ và các lượt đã nộp của học viên', statuses: [200, 403, 404] });
+document('get', '/admin/writing', { summary: 'Hàng chấm Writing', statuses: [200, 403] });
+document('get', '/admin/writing/{id}', { summary: 'Bài viết và nhận xét nội bộ cho giáo viên', statuses: [200, 403, 404] });
+document('get', '/writing/results', { summary: 'Kết quả Writing đã công bố của học viên', parameters: [page] });
+document('get', '/writing/results/{id}', { summary: 'Kết quả Writing đã công bố', statuses: [200, 404] });
+document('get', '/admin/speaking/{id}/audio', { summary: 'Giáo viên nghe bản ghi đã nộp', statuses: [200, 403, 404, 502, 503],
+  raw: { 'audio/*': { schema: { type: 'string', format: 'binary' } } } });
+document('get', '/exams/history', { summary: 'Lịch sử đề thi và Mini Quiz', response: array(sampleObject) });
+document('get', '/exams/{id}', { summary: 'Thông tin đề trước khi làm', public: true, statuses: [200, 404] });
+document('get', '/exams/attempts/{id}', { summary: 'Tiếp tục lượt thi và chấm khi quá hạn', statuses: [200, 404] });
+document('get', '/learn/decks/{id}', { summary: 'Thẻ và lịch ôn của tài khoản hiện tại', statuses: [200, 404] });
+document('post', '/learn/decks/{id}/clone', { summary: 'Sao chép thẻ sang bộ riêng, không sao chép lịch ôn', statuses: [201, 404] });
+document('get', '/words', {
+  summary: 'Tra từ tiếng Anh trong WordNet', parameters: [page, { in: 'query', name: 'search', schema: string }],
+  raw: json(object({ data: array(sampleObject), metadata: object({ page: integer, limit: integer, total: integer, totalPages: integer }) })),
+});
+document('post', '/ai/visual-vocabulary', { summary: 'Nhận dạng từ vựng trong ảnh JPEG', ai: true,
+  body: requestBody(object({ image: string })), response: object({ items: array(sampleObject) }) });
 
 export const openApiDocument = {
   openapi: '3.1.0',

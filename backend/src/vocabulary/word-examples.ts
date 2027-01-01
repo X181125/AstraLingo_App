@@ -1,0 +1,16 @@
+export const localDictionary: Record<string, { meaning: string; example: string }> = {
+  hello: { meaning: 'Xin chào', example: 'Hello, my name is Anna.' },
+  introduce: { meaning: 'Giới thiệu', example: 'Let me introduce my friend.' },
+  garden: { meaning: 'Khu vườn', example: 'She grows herbs in her garden.' },
+  market: { meaning: 'Chợ', example: 'We buy fruit at the market.' },
+  station: { meaning: 'Ga hoặc trạm', example: 'The train leaves from the central station.' },
+  forecast: { meaning: 'Dự báo', example: 'The weather forecast says it will rain.' },
+  kindness: { meaning: 'Lòng tốt, sự tử tế', example: 'A small act of kindness can make someone smile.' },
+  directions: { meaning: 'Chỉ dẫn đường đi', example: 'Could you give me directions to the museum?' },
+  usually: { meaning: 'Thường, thông thường', example: 'I usually walk to school.' },
+  weekend: { meaning: 'Cuối tuần', example: 'What did you do last weekend?' },
+  favorite: { meaning: 'Yêu thích nhất', example: 'This is my favorite place to read.' },
+  friend: { meaning: 'Bạn bè', example: 'I met a friend for coffee.' },
+  journey: { meaning: 'Hành trình', example: 'Their journey took three days.' },
+  improve: { meaning: 'Cải thiện', example: 'Daily practice helps you improve your English.' },
+};
