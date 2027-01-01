@@ -2,6 +2,7 @@
 // Creates test accounts in that stack's database.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { verifyReview } from './review-regression.mjs';
 
 const base = new URL(process.env.TEST_BASE_URL ?? 'http://127.0.0.1:8080');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'Use a local test stack');
@@ -17,7 +18,8 @@ async function register(page, completeOnboarding = false) {
   await page.goto(new URL('/register', base).href);
   await page.getByLabel('First Name', { exact: true }).fill('Web');
   await page.getByLabel('Last Name', { exact: true }).fill('Regression');
-  await page.getByLabel('Email', { exact: true }).fill(`web-regression-${randomUUID()}@example.test`);
+  const email = `web-regression-${randomUUID()}@example.test`;
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Mật khẩu', { exact: true }).fill('Regression@12345');
   await page.getByLabel('Nhập lại mật khẩu', { exact: true }).fill('Regression@12345');
   await button(page, 'Tạo tài khoản').click();
@@ -29,6 +31,15 @@ async function register(page, completeOnboarding = false) {
     await button(page, 'Vào trang chủ').click();
   } else await button(page, 'Để sau').click();
   await page.waitForURL('**/home');
+  return email;
+}
+
+async function submittedId(page) {
+  const response = await page.waitForResponse(res => res.url().endsWith('/submission')
+    && res.request().method() === 'POST' && res.ok());
+  const { data } = await response.json();
+  assert.ok(data.id);
+  return data.id;
 }
 
 async function verifyLogout() {
@@ -87,7 +98,7 @@ async function verifyLearning() {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
-    await register(page, true);
+    const email = await register(page, true);
     await page.goto(new URL('/study', base).href);
     await button(page, 'Công cụ luyện tập').click();
     await button(page, 'Mini Quiz').click();
@@ -146,9 +157,11 @@ async function verifyLearning() {
     await writing.fill(revised);
     await button(page, 'Tiếp tục bản nháp').click();
     assert.equal(await writing.inputValue(), revised, 'Reopening the same draft must not discard newer edits');
+    const writingId = submittedId(page);
     await button(page, 'Nộp bài').click();
     await page.getByText('Đã nộp bài. Bạn có thể xem lại trong lịch sử.', { exact: true }).first().waitFor();
 
+    await verifyReview({ browser, page, email, skill: 'Writing', id: await writingId, text: revised });
     await page.goto(new URL('/dictionary', base).href);
     await page.getByLabel('Từ hoặc câu tiếng Anh').fill('garden');
     await button(page, 'Tìm trong từ điển').click();
@@ -466,7 +479,7 @@ async function verifyPhoneFlows() {
   });
   try {
     const page = await context.newPage();
-    await register(page);
+    const email = await register(page);
     await page.goto(new URL('/study/exam', base).href);
     await page
       .getByRole('button', { name: /SAT.*4/i })
@@ -487,6 +500,8 @@ async function verifyPhoneFlows() {
 
     await page.route('**/api/learn/ai/capabilities', route => route.fulfill({ json: { success: true, data: { available: false, provider: null } } }));
     await page.goto(new URL('/practice/english-first-steps-3', base).href);
+    const playbackErrors = [];
+    page.on('pageerror', error => playbackErrors.push(error.message));
     const writes = [];
     page.on('request', request => {
       if (request.method() === 'POST' && /\/api\/study\/(audio|lessons\/[^/]+\/submission)$/.test(new URL(request.url()).pathname)) {
@@ -510,8 +525,15 @@ async function verifyPhoneFlows() {
       await page.getByText(/Đang ghi 0:0[1-9]/).waitFor();
       await button(page, 'Dừng ghi âm').click();
       await button(page, 'Nghe bản ghi mới').waitFor();
+      for (let i = 0; i < 3; i++) {
+        await button(page, 'Nghe bản ghi mới').click();
+        await button(page, 'Tạm dừng bản ghi').click();
+      }
+      await button(page, 'Nghe bản ghi mới').waitFor();
     }
+    assert.deepEqual(playbackErrors, []);
     assert.equal(writes.length, 0);
+    const speakingId = submittedId(page);
     await button(page, 'Nộp bài').click();
     await page.getByText('Đã nộp bài. Bạn có thể xem lại trong lịch sử.', { exact: true }).first().waitFor();
     assert.equal(writes.length, 2);
@@ -520,6 +542,7 @@ async function verifyPhoneFlows() {
     await page.reload();
     await button(page, 'Xem bài làm').click();
     await button(page, 'Phát âm thanh').waitFor();
+    await verifyReview({ browser, page, email, skill: 'Speaking', id: await speakingId });
     console.log('PASS: phone viewport, both SAT modules, raw score, history and persisted microphone upload');
   } finally {
     await context.close();

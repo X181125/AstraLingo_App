@@ -162,7 +162,7 @@ npm run test:web
 node scripts/portal-regression.mjs
 ```
 
-Mặc định web ở `http://127.0.0.1:8080` và portal ở `http://127.0.0.1:18089`. Dùng `TEST_BASE_URL` và `TEST_PORTAL_URL` khi đổi cổng. Đặt `CAPTURE_LAYOUT=1` để lưu ảnh Writing trong `artifacts/`. Xem [chi tiết môi trường thử và giới hạn](docs/REFACTOR.md).
+Mặc định web ở `http://127.0.0.1:8080` và portal ở `http://127.0.0.1:18089`. Dùng `TEST_BASE_URL` và `TEST_PORTAL_URL` khi đổi cổng. Đặt `CAPTURE_LAYOUT=1` để lưu ảnh Writing trong `artifacts/`. Khi cung cấp cả `TEST_TEACHER_EMAIL` và `TEST_TEACHER_PASSWORD` của giáo viên thử trên Compose, `npm run test:web` kiểm tra thêm việc ẩn điểm nháp và trả kết quả Writing, Speaking qua hai phiên riêng. Xem [chi tiết môi trường thử và giới hạn](docs/REFACTOR.md).
 
 ### Nguồn học liệu
 
