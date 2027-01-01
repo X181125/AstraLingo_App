@@ -1,17 +1,12 @@
+import { attemptLifecycle } from './lifecycle.js';
+import { catalog, selectExam, type Exam } from './source.js';
 import { ok } from '../http.js';
-import { recordStudy } from '../progress/study-day.js';
-import { officialPapers } from "./official-papers.js";
-import { liveQuizzes, loadLiveQuiz, soundSets } from "./grammar-exam.js";
+import { liveQuizzes, soundSets } from './grammar-exam.js';
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { Router, type RequestHandler, type Response } from "express";
-import reserved from "../data/quiz-reserve.json" with { type: "json" };
 import type { ExamAttempt, PrismaClient } from "@prisma/client";
 
-type Question = { recording?: {audio:string; sourceUrl:string; license:{name:string;url:string}}; context?: string; prompt: string; options: string[]; correct: number; explanation: string };
-type Exam = { paper?: (typeof officialPapers)[number]["paper"]; savedSet?: boolean; id: string; title: string; tags: string[]; durationMin: number; audio: string | null; passage: string; questions: Question[] };
-const catalog: Exam[] = officialPapers;
-const reserve: Exam[] = reserved;
 const failure = (res: Response, status: number, message: string) =>
   res.status(status).json({error:{status,message}});
 
@@ -67,25 +62,7 @@ export function examRoutes(prisma: PrismaClient, authenticateToken: RequestHandl
     };
   }
 
-  async function finish(attempt: ExamAttempt): Promise<ExamAttempt> {
-    const exam = attempt.snapshot as unknown as Exam;
-    const correct = exam.questions.filter((q, index) => q.correct === attempt.answers[index]).length;
-    const updated = await prisma.$transaction(async tx => {
-      const change = await tx.examAttempt.updateMany({
-        where: { id: attempt.id, revision: attempt.revision, submittedAt: null },
-        data: { submittedAt: new Date(), openKey: null, correct, revision: { increment: 1 } },
-      });
-      if (change.count) await recordStudy(tx, attempt.userId);
-      return change;
-    });
-    const latest = await prisma.examAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
-    if (!updated.count && !latest.submittedAt) return finish(latest);
-    return latest;
-  }
-
-  async function current(attempt: ExamAttempt) {
-    return !attempt.submittedAt && attempt.expiresAt.getTime() <= Date.now() ? finish(attempt) : attempt;
-  }
+  const { finish, current } = attemptLifecycle(prisma);
 
   router.get("/", (_req, res) => ok(res, [...catalog.map(summary), ...liveQuizzes]));
   router.get("/history", authenticateToken, async (_req, res) => {
@@ -110,16 +87,7 @@ export function examRoutes(prisma: PrismaClient, authenticateToken: RequestHandl
       const active = await current(existing);
       if (!active.submittedAt) return ok(res, view(active));
     }
-    let exam = catalog.find(e => e.id === examId);
-    if (liveQuizzes.some(q => q.id === examId)) {
-      try { exam = await loadLiveQuiz(examId); }
-      catch {
-        const saved = reserve.find(q => q.id === examId);
-        if (!saved) return failure(res, 503, "Tạm thời không tải được câu hỏi.");
-        exam = {...saved, savedSet:true};
-      }
-    }
-    if (!exam) return failure(res, 404, "Không tìm thấy đề thi.");
+    const exam = await selectExam(examId);
     const attempt = await prisma.examAttempt.upsert({ where: { openKey }, update: { openKey },
       create: { userId: res.locals.user.id, examId: exam.id, openKey, snapshot: exam, answers: exam.questions.map(() => -1),
         expiresAt: new Date(Date.now() + exam.durationMin * 60000) } });

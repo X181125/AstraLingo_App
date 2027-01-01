@@ -3,7 +3,7 @@ import type { Router } from 'express';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { ApiError, ok } from '../http.js';
-import { privateBucket } from '../services/learning-services.js';
+import { privateBucket } from '../services/media-storage.js';
 import { studyId, visibleLessons } from './lesson-content.js';
 
 const audioMime = z.enum(['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg']);

@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import type { PrismaClient, Card, Deck, CardReview, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { ok, ApiError } from '../http.js';
-import { reviewCard } from './vocabulary.js';
+import { reviewCard } from './review.js';
 import { studyDate } from '../progress/study-day.js';
 
 const number = z.coerce.number().int().min(1).max(2147483647);

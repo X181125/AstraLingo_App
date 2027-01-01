@@ -9,9 +9,14 @@
     "mobile": "npm --prefix mobile start",
     "web": "npm --prefix mobile run web",
     "check": "npm --prefix backend run typecheck && npm --prefix mobile run typecheck",
-    "test": "npm --prefix backend test && npm --prefix mobile test"
+    "test": "npm --prefix backend test && npm --prefix mobile test",
+    "test:web": "node scripts/web-regression.mjs",
+    "test:portal": "node scripts/test-portal.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }

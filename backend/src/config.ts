@@ -26,8 +26,8 @@ const schema = z.object({
   OAUTH_PROVIDERS: z.string().optional(),
 });
 
-export function readConfig() {
-  const config = schema.parse(process.env);
+export function readConfig(env: Record<string, unknown> = process.env) {
+  const config = schema.parse(env);
   if (config.NODE_ENV === 'production' && config.MAIL_MODE !== 'smtp') {
     throw new Error('Production requires MAIL_MODE=smtp.');
   }

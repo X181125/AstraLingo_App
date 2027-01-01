@@ -2,6 +2,7 @@ import { API_URL } from '@/core/api';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { usePauseOnBlur } from '@/core/usePauseOnBlur';
+import { useRecordingPreview } from '@/core/useRecordingPreview';
 import { Linking, Platform, View } from 'react-native';
 import {
   AudioModule,
@@ -38,12 +39,10 @@ export function Recorder({
   const [mic, setMic] = useState(false);
   const [needsSettings, setNeedsSettings] = useState(false);
   const [uri, setUri] = useState<string>();
-  const player = useAudioPlayer(uri ?? null);
-  const playback = useAudioPlayerStatus(player);
+  const preview = useRecordingPreview(uri);
   const recording = useRef(false);
   const session = useRef(0);
   const navigation = useNavigation();
-  usePauseOnBlur(player);
   useLayoutEffect(() => {
     function interrupt() {
       ++session.current;
@@ -115,7 +114,7 @@ export function Recorder({
                     ? 'Hãy cho phép microphone trong cài đặt của trang rồi thử lại.'
                     : 'Hãy cho phép AstraLingo dùng microphone trong Cài đặt rồi thử lại.');
                 }
-                if (playback.playing) player.pause();
+                preview.pause();
                 await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
                 if (current !== session.current) return;
                 await recorder.prepareToRecordAsync();
@@ -144,17 +143,9 @@ export function Recorder({
       {!!uri && !mic && (
         <Button
           secondary
-          label={playback.playing ? 'Tạm dừng bản ghi' : 'Nghe bản ghi mới'}
-          onPress={() =>
-            void action.run(async () => {
-              if (playback.playing) {
-                player.pause();
-                return;
-              }
-              if (playback.didJustFinish || playback.currentTime >= playback.duration) await player.seekTo(0);
-              player.play();
-            })
-          }
+          label={preview.playing ? 'Tạm dừng bản ghi' : 'Nghe bản ghi mới'}
+          disabled={action.busy}
+          onPress={() => void action.run(preview.toggle)}
         />
       )}
       {allowFile && !mic && (

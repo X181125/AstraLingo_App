@@ -1,33 +1,16 @@
-import { View } from 'react-native';
-import { Text } from '@/ui/typography';
-import { useAppColors } from '@/ui/theme';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LearningScreen } from '@/ui/LearningScreen';
-import { useAction } from '@/core/useAction';
 import { useFocusedData } from '@/core/useFocusedData';
-import { Section, Panel, Copy, Input, Choice, Pending, ActionNotice } from '@/ui/Learning';
+import { Section, Panel, Copy, Input, Pending, ActionNotice } from '@/ui/Learning';
 import { Button } from '@/ui/UI';
-import { ConfirmButton } from '@/ui/ConfirmButton';
 import { useAuth } from '@/core/auth';
 import { api } from '@/core/api';
+import { SetDetail } from './AssessmentEditor';
+import { useAssessmentRun } from './useAssessmentRun';
+import { AssessmentAttempt } from './AssessmentAttempt';
 
 type SetInfo = { id: number; title: string; isActive: boolean; questionCount: number };
-type Question = {
-  id: number;
-  questionType: string;
-  questionText: string;
-  options: { id: number; optionText: string }[];
-};
-type Run = { id: number; questions: Question[]; answersJson: Selection[]; finishedAt: string | null; score: number | null };
-type Result = {
-  score: number;
-  correctCount: number;
-  totalGradable: number;
-  questions: { questionId: number; isCorrect: boolean; explanation: string | null; correctOptionIds: number[] }[];
-};
-type Response = { attempt: Run; result: Result | null };
-type Selection = { questionId: number; selectedOptionId?: number; answerText?: string };
 const emptyQuestion = () => ({ prompt: '', answer: '', other: '' });
 
 export default function AssessmentSets() {
@@ -56,50 +39,20 @@ export function AssessmentWorkspace({
   assessmentId?: string;
   footer?: React.ReactNode;
 }) {
-  const c = useAppColors();
   const { token, user } = useAuth();
-  const action = useAction();
   const item = useFocusedData<{ authorId: string | null; title: string }>('/content-items/' + id);
   const group = kind === 'listening' ? 'listening' : 'reading';
   const prefix = '/' + (group === 'listening' ? 'listening-audios' : 'reading-passages') + '/' + id;
   const sets = useFocusedData<SetInfo[]>(prefix + '/assessments');
-  const history = useFocusedData<Run[]>(prefix + '/attempts/mine');
-  const [run, setRun] = useState<Run>();
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
-  const [choices, setChoices] = useState<Record<number, Selection>>({});
+  const session = useAssessmentRun(prefix, group, screen, target);
+  const { run, history, action, open, start, chooseRun, objectiveHistory, closeRun, capabilities } = session;
   const [title, setTitle] = useState('');
   const [draft, setDraft] = useState([emptyQuestion()]);
   const [showEditor, edit] = useState(target === 'create');
-  const capabilities = useFocusedData<{ available: boolean }>('/learn/ai/capabilities');
-  function showRun({ attempt, result }: Response) {
-    setSaveFailed(false);
-    setRun(attempt);
-    setResult(result);
-    setChoices(Object.fromEntries((attempt.answersJson ?? []).map(answer => [answer.questionId, answer])));
-  }
-  async function open(attempt: Run) {
-    showRun(await api<Response>('/' + group + '-attempts/' + attempt.id, { token }));
-  }
   const owner = !!user && item.data?.authorId === user.id;
   function update(index: number, patch: Partial<ReturnType<typeof emptyQuestion>>) {
     setDraft((rows) => rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   }
-  const objectiveHistory = ['result', 'review', 'progress', 'attempts'].includes(screen ?? '');
-  const chooseRun = target && /^\d+$/.test(target) ? Number(target) : undefined;
-  const [openedTarget, setOpenedTarget] = useState(false);
-  useEffect(() => {
-    if (openedTarget || !objectiveHistory || !history.data?.length) return;
-    const entry = chooseRun
-      ? history.data.find((row) => row.id === chooseRun)
-      : ['result', 'review'].includes(screen ?? '')
-        ? history.data.find((row) => row.finishedAt)
-        : undefined;
-    if (entry) {
-      setOpenedTarget(true);
-      void action.run(() => open(entry));
-    }
-  }, [chooseRun, screen, history.data, openedTarget]);
   const titles: Record<string, string> = {
     assessments: 'Assessments',
     quiz: 'Reading Quiz',
@@ -127,24 +80,6 @@ export function AssessmentWorkspace({
         editMode={screen === 'questions' || (target !== undefined && assessmentId === 'edit')}
       />
     );
-  function closeRun() {
-    if (!run || action.busy) return;
-    void action.run(async () => {
-      if (!result) {
-        try {
-          await api('/' + group + '-attempts/' + run.id + '/answers', {
-            method: 'PATCH', token, body: { answers: Object.values(choices) },
-          });
-        } catch (error) {
-          setSaveFailed(true);
-          throw error;
-        }
-      }
-      setSaveFailed(false);
-      setRun(undefined);
-      history.reload();
-    });
-  }
   return (
     <LearningScreen
       onBack={run ? closeRun : undefined}
@@ -157,119 +92,7 @@ export function AssessmentWorkspace({
       <Pending {...item} />
       <ActionNotice action={action} />
       {run ? (
-        <>
-          <Section
-            title={
-              result
-                ? `${result.correctCount}/${result.totalGradable} câu đúng · ${result.score}/100`
-                : 'Làm bài'
-            }
-          >
-            {result ? (
-              <Panel>
-                <View style={{ alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-                  <View
-                    style={{
-                      width: 105,
-                      height: 105,
-                      borderRadius: 53,
-                      borderWidth: 7,
-                      borderColor: c.purple,
-                      backgroundColor: c.lavender,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text style={{ fontSize: 34, fontWeight: '700', color: c.purpleDark }}>
-                      {result.score}
-                    </Text>
-                    <Text style={{ color: c.muted }}>/ 100</Text>
-                  </View>
-                  <Copy>
-                    {result.correctCount} correct · {Math.max(result.totalGradable - result.correctCount, 0)}{' '}
-                    incorrect
-                  </Copy>
-                </View>
-              </Panel>
-            ) : (
-              <Panel>
-                <Copy>
-                  {Object.values(choices).filter(a => a.selectedOptionId != null || a.answerText?.trim()).length} / {run.questions.length} answered
-                </Copy>
-              </Panel>
-            )}
-            {result && group === 'listening' && capabilities.data?.available && (
-              <ListeningAnalysis key={run.id} attemptId={run.id} />
-            )}
-            {run.questions.map((q, index) => (
-              <Panel key={q.id}>
-                <Copy>
-                  {index + 1}. {q.questionText}
-                </Copy>
-                {result ? (
-                  <QuestionReview question={q} answer={choices[q.id]}
-                    grade={result.questions.find(x => x.questionId === q.id)} />
-                ) : ['MCQ', 'TF'].includes(q.questionType) ? (
-                  q.options.map((o) => (
-                    <Choice
-                      key={o.id}
-                      label={o.optionText}
-                      disabled={action.busy}
-                      selected={choices[q.id]?.selectedOptionId === o.id}
-                      onPress={() =>
-                        setChoices((prev) => ({
-                          ...prev,
-                          [q.id]: { questionId: q.id, selectedOptionId: o.id },
-                        }))
-                      }
-                    />
-                  ))
-                ) : (
-                  <Input
-                    label="Câu trả lời"
-                    editable={!action.busy}
-                    maxLength={500}
-                    value={choices[q.id]?.answerText ?? ''}
-                    onChangeText={(answerText) =>
-                      setChoices((prev) => ({ ...prev, [q.id]: { questionId: q.id, answerText } }))
-                    }
-                  />
-                )}
-              </Panel>
-            ))}
-            {!result && (
-              <Button
-                label="Nộp bộ câu hỏi"
-                loading={action.busy}
-                onPress={() =>
-                  void action.run(async () => {
-                    const saved = await api<Response>('/' + group + '-attempts/' + run.id + '/submit', {
-                      method: 'PATCH',
-                      token,
-                      body: { answers: Object.values(choices) },
-                    });
-                    showRun(saved);
-                    history.reload();
-                  })
-                }
-              />
-            )}
-            <Button
-              label="Về danh sách bộ câu hỏi"
-              secondary
-              disabled={action.busy}
-              onPress={closeRun}
-            />
-            {saveFailed && !result && (
-              <ConfirmButton label="Thoát không lưu" confirm="Bỏ thay đổi và thoát" disabled={action.busy}
-                onConfirm={() => {
-                  setSaveFailed(false);
-                  setRun(undefined);
-                  history.reload();
-                }} />
-            )}
-          </Section>
-        </>
+        <AssessmentAttempt session={session} />
       ) : (
         <>
           {!objectiveHistory && target !== 'create' && (
@@ -302,13 +125,7 @@ export function AssessmentWorkspace({
                     label="Bắt đầu làm bộ này"
                     disabled={action.busy || !s.questionCount}
                     onPress={() =>
-                      void action.run(async () => {
-                        const attempt = await api<Run>(prefix + '/attempts', {
-                          method: 'POST', token, body: { assessmentId: s.id },
-                        });
-                        showRun({ attempt, result: null });
-                        history.reload();
-                      })
+                      void action.run(() => start(s.id))
                     }
                   />
                   {owner && !s.isActive && (
@@ -448,154 +265,5 @@ export function AssessmentWorkspace({
       )}
       {footer}
     </LearningScreen>
-  );
-}
-
-function QuestionReview({ question, answer, grade }: {
-  question: Question; answer?: Selection; grade?: Result['questions'][number];
-}) {
-  const selected = question.options.find(option => option.id === answer?.selectedOptionId)?.optionText
-    ?? answer?.answerText?.trim();
-  const correct = question.options.filter(option => grade?.correctOptionIds?.includes(option.id));
-  return <>
-    <Copy>{grade?.isCorrect ? 'Đúng' : 'Chưa đúng'} · {selected || 'Chưa trả lời'}</Copy>
-    {!grade?.isCorrect && !!correct.length && <Copy>Đáp án: {correct.map(option => option.optionText).join(', ')}</Copy>}
-    {!!grade?.explanation && <Copy>{grade.explanation}</Copy>}
-  </>;
-}
-
-type SetQuestion = {
-  id: number;
-  questionType: string;
-  questionText: string;
-  explanation?: string | null;
-  answerText?: string;
-  options: { id: number; optionText: string; isCorrect?: boolean }[];
-};
-function SetDetail({
-  id,
-  lessonId,
-  group,
-  editAllowed,
-  editMode,
-}: {
-  id: string;
-  lessonId: string;
-  group: string;
-  editAllowed: boolean;
-  editMode: boolean;
-}) {
-  const path = '/' + group + '-assessments/' + id,
-    { token } = useAuth(),
-    action = useAction();
-  const data = useFocusedData<{
-    title: string;
-    questions: SetQuestion[];
-    passageId: number;
-    audioId: number;
-  }>(path);
-  const [draft, setDraft] = useState<SetQuestion[]>(),
-    [title, setTitle] = useState<string>();
-  const row = data.data,
-    rows = draft ?? row?.questions ?? [],
-    editing = editMode && editAllowed;
-  if (row && String(row.passageId ?? row.audioId) !== lessonId)
-    return (
-      <LearningScreen title="Assessment" back>
-        <Copy>This set belongs to another lesson.</Copy>
-      </LearningScreen>
-    );
-  function change(index: number, patch: Partial<SetQuestion>) {
-    setDraft(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  }
-  return (
-    <LearningScreen title={editMode ? 'Edit Assessment' : 'Assessment Detail'} subtitle={row?.title} back>
-      <Pending {...data} />
-      <ActionNotice action={action} />
-      {editMode && !editAllowed && <Copy>Only the author can edit this set.</Copy>}
-      {editing && <Input editable={!action.busy} maxLength={120} label="Title" value={title ?? row?.title ?? ''} onChangeText={setTitle} />}
-      {rows.map((q, i) => (
-        <Panel key={q.id}>
-          {editing ? (
-            <Input
-              label={'Question ' + (i + 1)}
-              editable={!action.busy} maxLength={1000}
-              value={q.questionText}
-              onChangeText={(questionText) => change(i, { questionText })}
-            />
-          ) : (
-            <Copy>
-              {i + 1}. {q.questionText}
-            </Copy>
-          )}
-          {q.options.map((o, j) =>
-            editing ? (
-              <Input
-                key={o.id}
-                label={'Option ' + (j + 1) + (o.isCorrect ? ' · correct' : '')}
-                editable={!action.busy} maxLength={500}
-                value={o.optionText}
-                onChangeText={(optionText) =>
-                  change(i, { options: q.options.map((v, k) => (j === k ? { ...v, optionText } : v)) })
-                }
-              />
-            ) : (
-              <Copy key={o.id}>{o.optionText}</Copy>
-            ),
-          )}
-        </Panel>
-      ))}
-      {editing && row && (
-        <Button
-          label="Save changes"
-          loading={action.busy}
-          onPress={() =>
-            void action.run(async () => {
-              await api(path, {
-                method: 'PATCH',
-                token,
-                body: {
-                  title: title ?? row.title,
-                  questions: rows.map((q) => ({
-                    ...q,
-                    options: q.options.length ? q.options : undefined,
-                    answerText: q.answerText ?? undefined,
-                  })),
-                },
-              });
-              data.reload();
-              action.setSuccess('Saved.');
-            })
-          }
-        />
-      )}
-    </LearningScreen>
-  );
-}
-
-function ListeningAnalysis({ attemptId }: { attemptId: number }) {
-  const { token } = useAuth();
-  const action = useAction();
-  const [feedback, setFeedback] = useState('');
-  return (
-    <Panel>
-      <Button
-        label="Phân tích điểm yếu bài nghe"
-        secondary
-        loading={action.busy}
-        onPress={() =>
-          void action.run(async () => {
-            const result = await api<{ text: string }>(`/listening-attempts/${attemptId}/weakness-analysis`, {
-              method: 'POST',
-              token,
-              timeoutMs: 55_000,
-            });
-            setFeedback(result.text);
-          })
-        }
-      />
-      <ActionNotice action={action} />
-      {!!feedback && <Copy selectable>{feedback}</Copy>}
-    </Panel>
   );
 }

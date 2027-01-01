@@ -1,3 +1,4 @@
+import { authored, gradeAssessment, parseAnswers, type AssessmentQuestion as Q } from './grading.js';
 import { lessonAtLevel } from '../courses/course-discovery.js';
 import { trackAi } from '../services/ai-audit.js';
 import { bankQuestions } from './question-bank.js';
@@ -11,34 +12,7 @@ import type { Config } from '../config.js';
 
 const identifier = z.coerce.number().int().positive().max(2147483647);
 const title = z.string().trim().min(1).max(120);
-const options = z
-  .array(
-    z.object({
-      id: z.number().int().positive().optional(),
-      optionText: z.string().trim().min(1).max(500),
-      isCorrect: z.boolean(),
-    }),
-  )
-  .min(2)
-  .max(8);
-const authored = z
-  .object({
-    id: z.number().int().positive().optional(),
-    questionText: z.string().trim().min(1).max(1000),
-    questionType: z.enum(['MCQ', 'TF', 'FILL', 'SHORT', 'ORDERING']),
-    explanation: z.string().max(1000).nullish(),
-    options: options.optional(),
-    answerText: z.string().trim().max(500).optional(),
-  })
-  .refine(
-    (q) =>
-      q.questionType === 'MCQ' || q.questionType === 'TF'
-        ? q.options?.filter((o) => o.isCorrect).length === 1
-        : !!q.answerText || q.options?.some((o) => o.isCorrect),
-    'Mỗi câu cần có đáp án để chấm.',
-  );
 const setFields = z.object({ title: title.optional(), questions: z.array(authored).min(1).max(40) });
-type Q = z.infer<typeof authored>;
 const object = (v: Prisma.JsonValue | null): Prisma.JsonObject =>
   v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 function convert(q: z.infer<typeof question>): Q {
@@ -396,40 +370,13 @@ export function assessmentRoutes(db: PrismaClient, config: Config, auth: Request
         ok(res, { attemptId: run.id, ...analysis });
       },
     );
-    const answers = z
-      .array(
-        z.object({
-          questionId: identifier,
-          selectedOptionId: identifier.optional(),
-          answerText: z.string().max(500).optional(),
-        }),
-      )
-      .max(40);
     const respond: RequestHandler = async (req, res) => {
       const row = await ownRun(req.params.id, res.locals.user.id);
       if (row.abandoned) throw new ApiError(409, 'Lượt làm đã dừng.');
       if (row.finishedAt) return ok(res, { attempt: attemptView(row), result: row.result });
       const questions = z.array(authored).parse(row.snapshot);
       const raw = req.body?.answers ?? req.body?.answersJson ?? row.answers ?? [];
-      const submitted = Array.isArray(raw)
-        ? raw.map((v) => ({ ...v, selectedOptionId: v?.selectedOptionId ?? v?.optionId ?? undefined }))
-        : Object.entries(z.record(z.string(), z.union([z.number(), z.string(), z.null()])).parse(raw))
-            .filter(([, v]) => v != null)
-            .map(([questionId, selectedOptionId]) => ({ questionId, selectedOptionId }));
-      const choices = answers.parse(submitted);
-      const ids = new Set(choices.map((a) => a.questionId));
-      if (
-        ids.size !== choices.length ||
-        choices.some((a) => {
-          const q = questions.find((q, i) => (q.id ?? i + 1) === a.questionId);
-          return (
-            !q ||
-            (a.selectedOptionId !== undefined &&
-              !q.options?.some((o, j) => (o.id ?? j + 1) === a.selectedOptionId))
-          );
-        })
-      )
-        throw new ApiError(400, 'Đáp án không khớp bộ câu hỏi.');
+      const choices = parseAnswers(questions, raw);
       if (req.path.endsWith('/answers') || req.path.endsWith('/progress')) {
         const change = await db.assessmentRun.updateMany({
           where: { id: row.id, finishedAt: null, abandoned: false },
@@ -438,26 +385,7 @@ export function assessmentRoutes(db: PrismaClient, config: Config, auth: Request
         if (!change.count) throw new ApiError(409, 'Bài đã nộp.');
         return ok(res, attemptView(await ownRun(row.id, row.userId)));
       }
-      const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
-      const graded = questions.map((q, i) => {
-        const choice = choices.find((a) => a.questionId === (q.id ?? i + 1)),
-          correctOptionIds = (q.options ?? []).flatMap((o, j) => (o.isCorrect ? [o.id ?? j + 1] : []));
-        const expected = q.answerText ?? q.options?.find((o) => o.isCorrect)?.optionText ?? '';
-        return {
-          questionId: q.id ?? i + 1,
-          questionType: q.questionType,
-          selectedOptionId: choice?.selectedOptionId ?? null,
-          correctOptionIds,
-          isCorrect:
-            !!choice &&
-            (choice.selectedOptionId !== undefined
-              ? correctOptionIds.includes(choice.selectedOptionId)
-              : !!choice.answerText && normalize(choice.answerText) === normalize(expected)),
-          explanation: q.explanation ?? null,
-        };
-      });
-      const correctCount = graded.filter((q) => q.isCorrect).length,
-        score = Math.round((100 * correctCount) / questions.length);
+      const { graded, correctCount, score, details } = gradeAssessment(questions, choices);
       const result = {
         assessmentId: row.assessmentId,
         totalGradable: questions.length,
@@ -472,14 +400,6 @@ export function assessmentRoutes(db: PrismaClient, config: Config, auth: Request
           data: { finishedAt, answers: choices, result },
         });
         if (!change.count) return;
-        const details = questions.map((q, i) => ({
-          prompt: q.questionText,
-          options: q.options?.map((o) => o.optionText) ?? [q.answerText ?? ''],
-          answer: q.options?.findIndex((o) => o.isCorrect) ?? 0,
-          explanation: q.explanation ?? '',
-          selected: q.options?.findIndex((o, j) => (o.id ?? j + 1) === graded[i].selectedOptionId) ?? -1,
-          correct: graded[i].isCorrect,
-        }));
         await tx.studyAttempt.create({
           data: {
             userId: row.userId,
