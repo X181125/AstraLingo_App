@@ -269,9 +269,33 @@ async function verifyWritingAndListeningTools() {
     const list = (await (await related).json()).data.items;
     assert.ok(list.length > 0);
     await page.getByRole('heading', { name: 'Bài nghe gợi ý', exact: true }).waitFor();
-    await button(page, list[0].contentItem.title).click();
-    await page.waitForURL(`**/study/content/listening/${list[0].id}`);
-    await page.getByRole('heading', { name: list[0].contentItem.title, exact: true }).waitFor();
+    // Keep a handle to detached audio players so a hidden screen cannot keep playing.
+    await page.evaluate(() => {
+      const original = HTMLMediaElement.prototype.play;
+      window.playedClips = new Set();
+      HTMLMediaElement.prototype.play = function () {
+        window.playedClips.add(this);
+        return original.call(this);
+      };
+    });
+    for (let visit = 0; visit < 3; visit++) {
+      await button(page, 'Phát âm thanh').waitFor();
+      if (!visit) {
+        await button(page, 'Xem transcript').click();
+        await page.getByRole('button', { name: /I’m Mai\. I’m from Hue/ }).click();
+        await page.waitForFunction(() => [...window.playedClips].some(clip => !clip.paused && clip.currentTime >= 4));
+      } else {
+        await button(page, 'Phát âm thanh').click();
+      }
+      await button(page, 'Tạm dừng').waitFor();
+      assert.equal(await page.evaluate(() => [...window.playedClips].filter(clip => !clip.paused).length), 1);
+      await button(page, list[0].contentItem.title).click();
+      await page.waitForURL(`**/study/content/listening/${list[0].id}`);
+      await page.getByRole('heading', { name: list[0].contentItem.title, exact: true }).waitFor();
+      await page.waitForFunction(() => [...window.playedClips].every(clip => clip.paused), undefined, { timeout: 3000 });
+      await page.goBack();
+      await page.waitForURL('**/study/content/listening/english-first-steps-2');
+    }
 
     await page.route('**/api/learn/ai/capabilities', (route) => {
       if (route.request().resourceType() === 'fetch')
@@ -463,12 +487,36 @@ async function verifyPhoneFlows() {
 
     await page.route('**/api/learn/ai/capabilities', route => route.fulfill({ json: { success: true, data: { available: false, provider: null } } }));
     await page.goto(new URL('/practice/english-first-steps-3', base).href);
+    const writes = [];
+    page.on('request', request => {
+      if (request.method() === 'POST' && /\/api\/study\/(audio|lessons\/[^/]+\/submission)$/.test(new URL(request.url()).pathname)) {
+        writes.push(request);
+      }
+    });
+    // Deny once and then restore the fake Chromium microphone.
+    await page.evaluate(() => {
+      const devices = navigator.mediaDevices;
+      const original = devices.getUserMedia.bind(devices);
+      devices.getUserMedia = async constraints => {
+        devices.getUserMedia = original;
+        throw new DOMException('Test denial', 'NotAllowedError');
+      };
+    });
     await button(page, 'Bắt đầu ghi âm').click();
-    await page.getByText(/Đang ghi 0:0[1-9]/).waitFor();
-    await button(page, 'Dừng ghi âm').click();
-    await button(page, 'Nghe bản ghi mới').waitFor();
+    await page.getByText(/Hãy cho phép microphone/).first().waitFor();
+    assert.equal(writes.length, 0);
+    for (const label of ['Bắt đầu ghi âm', 'Ghi lại']) {
+      await button(page, label).click();
+      await page.getByText(/Đang ghi 0:0[1-9]/).waitFor();
+      await button(page, 'Dừng ghi âm').click();
+      await button(page, 'Nghe bản ghi mới').waitFor();
+    }
+    assert.equal(writes.length, 0);
     await button(page, 'Nộp bài').click();
     await page.getByText('Đã nộp bài. Bạn có thể xem lại trong lịch sử.', { exact: true }).first().waitFor();
+    assert.equal(writes.length, 2);
+    assert.ok(writes[0].url().endsWith('/study/audio'));
+    assert.ok(writes[1].url().endsWith('/submission'));
     await page.reload();
     await button(page, 'Xem bài làm').click();
     await button(page, 'Phát âm thanh').waitFor();
@@ -476,6 +524,21 @@ async function verifyPhoneFlows() {
   } finally {
     await context.close();
   }
+}
+
+async function checkWritingLayout(page, theme) {
+  await page.goto(new URL('/practice/english-first-steps-4', base).href);
+  await page.getByLabel('Bài viết của bạn', { exact: true }).waitFor();
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    const buttonBox = await button(page, 'Nộp bài').boundingBox();
+    assert.ok(buttonBox && buttonBox.width > 0 && buttonBox.x >= 0 && buttonBox.x + buttonBox.width <= width);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    if (process.env.CAPTURE_LAYOUT === '1') {
+      await page.screenshot({ path: `artifacts/writing-${theme}-${width}.png` });
+    }
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
 }
 
 async function verifyRecovery() {
@@ -495,6 +558,7 @@ async function verifyRecovery() {
     await input('Email đã đăng ký').press('Enter');
     await page.getByText('Bạn nhập email hợp lệ nhé.').waitFor();
     await register(page);
+    await checkWritingLayout(page, 'light');
 
     await go('/settings');
     assert.equal(await input('Tên hiển thị').inputValue(), 'Web Regression');
@@ -526,7 +590,7 @@ async function verifyRecovery() {
     await click('Thử lại');
     await page.getByText('No matching exams.').waitFor();
 
-    await go('/practice/english-first-steps-4');
+    await checkWritingLayout(page, 'dark');
     const draft = 'My writing must survive a lost connection and a session refresh.';
     await input('Bài viết của bạn').fill(draft);
     const savePath = '**/api/study/lessons/english-first-steps-4/submission';

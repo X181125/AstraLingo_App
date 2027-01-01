@@ -1,4 +1,4 @@
-name: Auth, Home and Docker checks
+name: AstraLingo regression checks
 on:
   pull_request:
   push:
@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17-bookworm
@@ -27,15 +27,26 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
+            package-lock.json
             backend/package-lock.json
             mobile/package-lock.json
-      - run: npm ci --prefix backend && npm ci --prefix mobile
+      - run: npm ci && npm ci --prefix backend && npm ci --prefix mobile
       - run: npm --prefix backend run db:generate && npm run check
       - run: npm test
         env:
           TEST_DATABASE_URL: postgresql://test:ci-test-only@localhost:5432/astralingo_test
       - run: node scripts/docker-setup.mjs && docker compose up --build -d --wait
       - run: node scripts/docker-smoke.mjs --restart
+      - name: Install headless Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Learner web regression
+        run: npm run test:web
+        env:
+          TEST_BASE_URL: http://127.0.0.1:8080
+      - name: Teacher portal regression
+        run: node scripts/portal-regression.mjs
+        env:
+          TEST_PORTAL_URL: http://127.0.0.1:18089
       - name: Container diagnostics
         if: failure()
         run: docker compose ps -a && docker compose logs --tail=80

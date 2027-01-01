@@ -32,6 +32,21 @@ const filtered = await call('/courses?category=reading&level=A2'); assert.equal(
 await call('/courses/english-first-steps/enroll', { method: 'POST', token: session.token });
 assert.equal((await call('/me/enrollments', { token: session.token })).length, 1);
 if (process.argv.includes('--restart')) {
+  const token = session.token;
+  const post = (path, body) => call(path, { method: 'POST', body, token });
+  const reading = '/study/lessons/english-first-steps-1';
+  const speaking = '/study/lessons/english-first-steps-3';
+  const lesson = await call(reading, { token });
+  assert.ok(lesson.questions.length > 0);
+  const result = await post(reading + '/assessment', { answers: lesson.questions.map(() => 0) });
+  const deck = await post('/learn/decks', { title: 'Restart fixture' });
+  const deckPath = '/learn/decks/' + deck.id;
+  await post(deckPath + '/cards', { cards: [{ front: 'garden', back: 'khu vườn' }] });
+  const card = (await call(deckPath, { token })).cards[0];
+  const review = await post('/learn/cards/' + card.id + '/review', { answer: 'good' });
+  const recording = { mimeType: 'audio/wav', data: Buffer.from('RIFF0000WAVEfmt ').toString('base64') };
+  const audio = await post('/study/audio', recording);
+  const submission = await post(speaking + '/submission', { audioId: audio.id, submit: true });
   console.log('Restarting only this Compose project to check persistence...');
   const restart = spawnSync('docker', ['compose', 'restart', 'postgres', 'backend', 'frontend'], { stdio: 'inherit', windowsHide: true });
   if (restart.error) throw restart.error;
@@ -41,7 +56,28 @@ if (process.argv.includes('--restart')) {
   assert.equal(loggedIn.user.id, session.user.id);
   assert.equal((await call('/me/enrollments', { token: loggedIn.token })).length, 1);
   assert.equal((await call('/auth/me', { token: session.token })).id, session.user.id);
-  console.log('PASS: account, enrollment and JWT still work after PostgreSQL/API/proxy restart.');
+  const auth = { token: loggedIn.token };
+  const history = await call(reading + '/attempts', auth);
+  assert.equal(history.find(row => row.id === result.id)?.score, result.score);
+  const restored = await call(deckPath, auth);
+  assert.equal(restored.cards.find(row => row.id === card.id)?.reviews[0]?.nextReview, review.nextReview);
+  const attempts = await call(speaking + '/attempts', auth);
+  assert.equal(attempts.find(row => row.id === submission.id)?.response.audioId, audio.id);
+  const saved = await call('/study/audio/' + audio.id, auth);
+  if (audio.provider === 'database') assert.equal(saved.data, recording.data);
+  else assert.ok(saved.url);
+  if (process.env.TEST_TEACHER_EMAIL && process.env.TEST_TEACHER_PASSWORD) {
+    const teacher = await call('/auth/login', { method: 'POST', body: {
+      email: process.env.TEST_TEACHER_EMAIL, password: process.env.TEST_TEACHER_PASSWORD,
+    } });
+    const response = await fetch(base + '/api/admin/speaking/' + submission.id + '/audio', {
+      headers: { Authorization: 'Bearer ' + teacher.token }, signal: AbortSignal.timeout(10000),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString('base64'), recording.data);
+    console.log('PASS: teacher received the same submitted audio after restart.');
+  } else console.log('SKIP: teacher playback requires an isolated teacher fixture.');
+  console.log('PASS: account, enrollment, JWT, score, card due date and recording survived restart.');
 }
 console.log('PASS: SPA routes, API proxy, registration, filters and enrollment.');
 console.log(`Test account retained for inspection: ${email}`);

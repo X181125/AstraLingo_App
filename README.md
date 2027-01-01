@@ -4,6 +4,8 @@
 
 Giao diện dùng Fredoka làm font nhận diện. Văn bản có ký tự tiếng Việt mà Fredoka thiếu và các ô nhập liệu dùng Nunito cùng độ đậm để dấu hiển thị đồng nhất trên web và điện thoại.
 
+Xem [bản đồ mã nguồn, hợp đồng API và kết quả kiểm thử cho 13 story](docs/REFACTOR.md).
+
 ## Tìm mã nguồn
 
 Ứng dụng học tiếng Anh nằm trong [mobile/](mobile/). **Android Studio mở `mobile/android/`**, không mở thư mục gốc của kho mã. Nếu chưa có thư mục này, [tạo dự án Android bằng Expo](#android-studio).
@@ -15,14 +17,14 @@ Giao diện dùng Fredoka làm font nhận diện. Văn bản có ký tự tiế
 | [mobile/src/navigation/](mobile/src/navigation/) | Các tab chính và cấu hình Stack dùng chung. |
 | [mobile/src/core/](mobile/src/core/) | API, phiên đăng nhập, xử lý âm thanh và các hook tải dữ liệu, thực hiện thao tác. |
 | [mobile/src/models/](mobile/src/models/) · [mobile/src/ui/](mobile/src/ui/) | Kiểu dữ liệu, quy ước học tập và các thành phần giao diện dùng chung. |
-| [backend/src/](backend/src/) | [index.ts](backend/src/index.ts) khởi động API; [app.ts](backend/src/app.ts) đăng ký middleware và các nhóm route. Lộ trình và đầu vào ở [progress/](backend/src/progress/), bài luyện ở [study/](backend/src/study/), chấm bài ở [admin/](backend/src/admin/). |
+| [backend/src/](backend/src/) | [index.ts](backend/src/index.ts) khởi động API. [app.ts](backend/src/app.ts) lắp middleware và [routes.ts](backend/src/routes.ts) đăng ký các nhóm route. Lộ trình và đầu vào ở [progress/](backend/src/progress/), bài luyện ở [study/](backend/src/study/), chấm bài ở [admin/](backend/src/admin/). |
 | [backend/prisma/](backend/prisma/) · [backend/resources/](backend/resources/) | Schema, migration, dữ liệu khởi tạo, từ điển và bài nghe. |
 | [admin-portal/](admin-portal/) | Cổng web riêng của giáo viên và quản trị viên. |
 | [mobile/test/](mobile/test/) · [backend/test/](backend/test/) · [scripts/](scripts/) | Kiểm thử, thiết lập và các lệnh chạy cục bộ. |
 
 Trong ứng dụng, `@/` trỏ đến `mobile/src/`. Khi thêm màn hình, đặt phần triển khai trong `features/<tính năng>/` rồi export từ tệp route tương ứng. Các tính năng dùng lại mã trong `src/`, không import ngược từ `app/`.
 
-**Ví dụ: tìm logic mở chặng học.** [HomeScreen](mobile/src/features/courses/HomeScreen.tsx) và [StudyScreen](mobile/src/features/journey/StudyScreen.tsx) cùng lấy lộ trình qua [useJourney](mobile/src/features/journey/useJourney.ts). API `GET /api/journey` tính trạng thái từng bài và điều kiện lên cấp trong [progress/journey.ts](backend/src/progress/journey.ts). Các tình huống kiểm thử nằm ở [test/journey.ts](backend/test/journey.ts).
+**Ví dụ: tìm logic mở chặng học.** [HomeScreen](mobile/src/features/courses/HomeScreen.tsx) và [StudyScreen](mobile/src/features/journey/StudyScreen.tsx) cùng lấy lộ trình qua [useJourney](mobile/src/features/journey/useJourney.ts). API `GET /api/journey` tính trạng thái từng bài và điều kiện lên cấp qua [progress/journey.ts](backend/src/progress/journey.ts) và [progress/milestones.ts](backend/src/progress/milestones.ts). Các tình huống kiểm thử nằm ở [test/journey.ts](backend/test/journey.ts).
 
 ## Chạy từ bản clone mới
 
@@ -138,13 +140,29 @@ Trên Windows có thể dùng `npm.cmd`. Chạy Expo Go tương thích SDK 54 ho
 
 ### Kiểm thử
 
+Dùng môi trường cục bộ riêng. Chạy ở thư mục gốc với Node.js 22.12+.
+
 ```sh
+npm ci
+npm run setup
 npm run check
 npm test
-node scripts/docker-smoke.mjs --restart
+npm --prefix backend run contracts --silent
+npx --no-install playwright install chromium
+npm run test:portal
 ```
 
-Hai lệnh đầu chạy sau `npm run setup`. Lệnh cuối chạy với Compose đang hoạt động và kiểm tra dữ liệu sau restart. `TEST_BASE_URL` chọn địa chỉ web để chạy kiểm thử.
+`npm test` mặc định dùng PostgreSQL tạm. Chỉ đặt `TEST_DATABASE_URL` khi có database PostgreSQL dành riêng cho test. Lệnh `contracts` liệt kê các đường dẫn mobile chưa có mô tả OpenAPI riêng. `test:portal` dựng cổng giáo viên tạm trên loopback và mô phỏng API.
+
+Sau khi chạy Compose theo hướng dẫn ở trên, chạy tiếp trên project thử. Các lệnh này tạo tài khoản thử và lệnh đầu khởi động lại dịch vụ.
+
+```sh
+node scripts/docker-smoke.mjs --restart
+npm run test:web
+node scripts/portal-regression.mjs
+```
+
+Mặc định web ở `http://127.0.0.1:8080` và portal ở `http://127.0.0.1:18089`. Dùng `TEST_BASE_URL` và `TEST_PORTAL_URL` khi đổi cổng. Đặt `CAPTURE_LAYOUT=1` để lưu ảnh Writing trong `artifacts/`. Xem [chi tiết môi trường thử và giới hạn](docs/REFACTOR.md).
 
 ### Nguồn học liệu
 
