@@ -33,3 +33,22 @@ export function createApiClient(baseUrl: string, requireHttps = false) {
     } finally { clearTimeout(timeout); options.signal?.removeEventListener('abort', abort); }
   };
 }
+
+type Renew = (token: string) => Promise<string | null>;
+
+// A retry always goes straight to the transport. Never replay a request in a
+// different account after sign-out or an interrupted navigation.
+export function withSessionRefresh(directApi: ReturnType<typeof createApiClient>, getRefresh: () => Renew | undefined) {
+  return async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+    const refresh = getRefresh();
+    try {
+      return await directApi<T>(path, options);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401 || !options.token ||
+          options.signal?.aborted || !refresh || refresh !== getRefresh()) throw error;
+      const renewed = await refresh(options.token);
+      if (!renewed || options.signal?.aborted) throw error;
+      return directApi<T>(path, { ...options, token: renewed });
+    }
+  };
+}

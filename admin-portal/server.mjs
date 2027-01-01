@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
@@ -12,7 +13,8 @@ const cookieName = {
 const staticFiles = new Map(await Promise.all([
   ['/', 'index.html', 'text/html; charset=utf-8'],
   ['/portal.css', 'portal.css', 'text/css; charset=utf-8'],
-  ['/portal.js', 'portal.js', 'application/javascript; charset=utf-8'],
+  ...['api.js', 'ui.js', 'login.js', 'learners.js', 'review.js', 'player.js', 'submissions.js', 'portal.js']
+    .map(name => ['/' + name, name, 'application/javascript; charset=utf-8']),
 ].map(async ([path, file, type]) => [path, { body: await readFile(new URL('./public/' + file, import.meta.url)), type }])));
 
 class HttpError extends Error {
@@ -175,7 +177,7 @@ async function handle(req, res) {
   res.end(body);
 }
 
-const server = createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -191,5 +193,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(Number(process.env.PORT ?? 4100), '0.0.0.0');
-for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  server.listen(Number(process.env.PORT ?? 4100), '0.0.0.0');
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
+}

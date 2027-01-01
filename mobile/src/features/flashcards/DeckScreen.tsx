@@ -9,13 +9,7 @@ import { ConfirmButton } from '@/ui/ConfirmButton';
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth';
 import type { Card, CardInput, Deck } from '@/models/learning';
-
-const ratings = [
-  { id: 'again', label: 'Quên · ôn lại ngay' },
-  { id: 'hard', label: 'Khó · 1 ngày' },
-  { id: 'good', label: 'Nhớ được' },
-  { id: 'easy', label: 'Dễ' },
-];
+import { DeckReview } from './DeckReview';
 
 export default function DeckScreen() {
   const {
@@ -84,17 +78,10 @@ function DeckContent({
   const [topic, setTopic] = useState('');
   const [generated, setGenerated] = useState<CardInput[]>([]);
   const [editing, setEditing] = useState<string | undefined>(original?.id);
-  const [side, setSide] = useState(false);
   const [reviewing, setReviewing] = useState(screen === 'practice_session');
-  const [pendingReview, setPendingReview] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const mine = user?.id === deck.ownerId;
   const cards = deck.cards ?? [];
-  const due = cards.filter(
-    (card) => !card.reviews.length || Date.parse(card.reviews[0].nextReview) <= Date.now(),
-  );
-  const next = due.find((card) => card.id !== pendingReview) ?? due[0];
-
   async function add(list: CardInput[]) {
     await api(path + '/cards', { token, method: 'POST', body: { cards: list } });
     reload();
@@ -146,58 +133,8 @@ function DeckContent({
     <>
       <ActionNotice action={action} />
       {(full || screen === 'practice' || screen === 'practice_session') && (
-        <Section title="Ôn tập">
-          <Copy>
-            {due.length} thẻ đến hạn · {cards.filter((card) => card.reviews.length).length}/{cards.length} thẻ
-            đã ôn
-          </Copy>
-          <Button
-            label={reviewing ? 'Kết thúc ôn tập' : 'Ôn thẻ đến hạn'}
-            secondary={reviewing}
-            disabled={action.busy || (!reviewing && (!due.length || refreshing))}
-            onPress={() => {
-              setReviewing((value) => !value);
-              setSide(false);
-              setPendingReview('');
-            }}
-          />
-          {reviewing &&
-            (next ? (
-              <Panel>
-                <Copy>{next.front}</Copy>
-                {side && <Copy>{next.back}</Copy>}
-                <Button
-                  label={side ? 'Ẩn đáp án' : 'Lật thẻ'}
-                  disabled={action.busy || refreshing}
-                  secondary
-                  onPress={() => setSide((value) => !value)}
-                />
-                {side &&
-                  ratings.map((item) => (
-                    <Choice
-                      key={item.id}
-                      label={item.label}
-                      disabled={action.busy || refreshing}
-                      onPress={() =>
-                        void action.run(async () => {
-                          await api(`/learn/cards/${next.id}/review`, {
-                            token,
-                            method: 'POST',
-                            body: { answer: item.id },
-                          });
-                          setSide(false);
-                          setPendingReview(next.id);
-                          reload();
-                          action.setSuccess('Đã lưu lịch ôn tiếp theo.');
-                        })
-                      }
-                    />
-                  ))}
-              </Panel>
-            ) : (
-              <Copy>Bạn đã ôn hết thẻ đến hạn.</Copy>
-            ))}
-        </Section>
+        <DeckReview cards={cards} action={action} reviewing={reviewing} setReviewing={setReviewing}
+          refreshing={refreshing} reload={reload} />
       )}
       {!reviewing && (
         <>
