@@ -9,3 +9,4 @@ const missing = routes.filter(route => !documented.has(route)).sort();
 console.log(`OpenAPI: ${operations} operations. Mobile compatibility: ${routes.length} routes.`);
 console.log(`Matched: ${routes.length - missing.length}. No dedicated operation: ${missing.length}.`);
 for (const route of missing) console.log(route);
+if (missing.length) process.exitCode = 1;

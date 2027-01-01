@@ -4,7 +4,15 @@
 
 Giao diện dùng Fredoka làm font nhận diện. Văn bản có ký tự tiếng Việt mà Fredoka thiếu và các ô nhập liệu dùng Nunito cùng độ đậm để dấu hiển thị đồng nhất trên web và điện thoại.
 
-Xem [bản đồ mã nguồn, hợp đồng API và kết quả kiểm thử cho 13 story](docs/REFACTOR.md).
+## Hồ sơ refactor
+
+| Nhu cầu | Tài liệu |
+|---|---|
+| Tìm endpoint, payload và mã lỗi | [API_CONTRACT.md](API_CONTRACT.md) · [Ví dụ theo chức năng](docs/api-contracts) |
+| Đọc kiến trúc và dữ liệu | [Kiến trúc](ARCHITECTURE.md) · [Database](docs/architecture/DATABASE.md) · [Nhật ký quyết định](nhat-ky-quyet-dinh.md) |
+| Theo dõi 13 story | [WBS](WBS.md) · [Story](docs/requirements/USER_STORIES.md) · [52 tiêu chí](docs/requirements/ACCEPTANCE_CRITERIA.md) · [Ma trận truy vết](docs/requirements/TRACEABILITY_MATRIX.md) |
+| Xem báo cáo theo mẫu SE358 | [Kế hoạch](bao-cao/goi2-ke-hoach.md) · [Sprint 1](bao-cao/goi3-sprint1.md) · [Sprint 2](bao-cao/goi4-sprint2.md) · [Sprint 3](bao-cao/goi5-sprint3.md) · [Tổng kết](bao-cao/goi6-tong-ket.md) |
+| Kiểm chứng và bàn giao | [Biên bản refactor](docs/REFACTOR.md) · [Kế hoạch](docs/testing/TEST_PLAN.md) · [Kết quả](docs/testing/TEST_REPORT.md) · [Review chéo](bao-cao/review-cheo.md) |
 
 ## Tìm mã nguồn
 
@@ -148,11 +156,12 @@ npm run setup
 npm run check
 npm test
 npm --prefix backend run contracts --silent
+npm --prefix backend run docs:api -- --check
 npx --no-install playwright install chromium
 npm run test:portal
 ```
 
-`npm test` mặc định dùng PostgreSQL tạm. Chỉ đặt `TEST_DATABASE_URL` khi có database PostgreSQL dành riêng cho test. Lệnh `contracts` liệt kê các đường dẫn mobile chưa có mô tả OpenAPI riêng. `test:portal` dựng cổng giáo viên tạm trên loopback và mô phỏng API.
+`npm test` mặc định dùng PostgreSQL tạm. Chỉ đặt `TEST_DATABASE_URL` khi có database PostgreSQL dành riêng cho test. Lệnh `contracts` trả mã lỗi nếu thiếu cặp mobile. Sau khi sửa [nguồn OpenAPI](backend/src/openapi.ts) hoặc [schema theo tính năng](backend/src/contracts), chạy `npm --prefix backend run docs:api` để cập nhật [API_CONTRACT.md](API_CONTRACT.md). CI kiểm tra file này bằng `--check`. `test:portal` dựng cổng giáo viên tạm trên loopback và mô phỏng API.
 
 Sau khi chạy Compose theo hướng dẫn ở trên, chạy tiếp trên project thử. Các lệnh này tạo tài khoản thử và lệnh đầu khởi động lại dịch vụ.
 

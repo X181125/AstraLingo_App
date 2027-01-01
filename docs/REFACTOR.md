@@ -16,7 +16,7 @@ Môi trường cục bộ dùng Node 24.14.0, npm 11.9.0, Docker 29.9.2, Compose
 | Kiểm tra | Mốc gốc | Nhánh refactor |
 |---|---|---|
 | `npm run check` | Đạt cả hai gói | Đạt cả hai gói |
-| Test backend | 28 đạt | 35 đạt, 0 lỗi, 0 bỏ qua |
+| Test backend | 28 đạt | 35 đạt ở `18cce84`, 38 đạt sau khi thêm kiểm tra hợp đồng, 0 lỗi, 0 bỏ qua |
 | Test mobile | 6 đạt | 8 đạt, 0 lỗi, 0 bỏ qua |
 | Smoke có restart | Đạt trong CI | Đạt, gồm điểm, ngày ôn, JWT và bản ghi của học viên, giáo viên |
 | Web học viên | 8/8 | 8/8, bổ sung kiểm tra trong từng luồng |
@@ -79,7 +79,7 @@ Giữ tiền tố `/api` và JWT Bearer cho tài nguyên cá nhân. Bảng dư�
 | `PUT /exams/attempts/{id}/answers` | Chủ lượt gửi question, choice, revision | 200 và trạng thái hiện tại. Bản lưu cũ không ghi đè đáp án mới |
 | `POST /learn/cards/{id}/review` | Chủ thẻ gửi answer | 200 và lịch ôn, chưa đến hạn 409 |
 
-Danh mục OpenAPI tăng từ 40 lên 75 thao tác. Bộ tương thích cũ gồm 309 cặp method/path. Cả 309 phân giải tới handler Express. Khi mở rộng tham số enum và so khớp mẫu đường dẫn, 42 cặp trong danh sách cũ trùng tài liệu, 267 cặp chưa có mô tả riêng. OpenAPI còn có các nhóm mới ngoài danh sách cũ. Chạy `npm --prefix backend run contracts --silent` để in từng cặp thiếu. Việc tìm thấy handler chưa chứng minh payload hay quyền của mọi tổ hợp. Các ca tích hợp kiểm tra riêng những luồng chính.
+Từ mốc 40 thao tác, bản `18cce84` có 75 thao tác và mô tả 42 trong 309 cặp mobile. Nhánh hiện tại đã bổ sung 267 thao tác còn thiếu và ba thao tác AI của cổng quản trị. [Danh mục API](../API_CONTRACT.md) có 345 thao tác, tương ứng 373 cặp method/path khi mở rộng enum. Đã khớp 309/309 cặp mobile. Chạy `npm --prefix backend run contracts --silent` để đối chiếu và `npm --prefix backend run docs:api -- --check` để phát hiện tài liệu cũ. [Báo cáo kiểm thử](testing/TEST_REPORT.md) phân biệt việc khớp đường dẫn, đối chiếu phản hồi mẫu và thử với dịch vụ thật.
 
 ## Dịch vụ ngoài và phần cần kiểm tra thực tế
 

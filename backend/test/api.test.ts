@@ -1,3 +1,4 @@
+import { assertData, assertJson } from './contract-assertions.js';
 import { documentedRoutes } from '../src/contract-routes.js';
 import routeContract from './mobile-routes.json' with {type:'json'};
 import { testPlacement } from './placement.js';
@@ -388,6 +389,7 @@ test('SAT section saves answers, grades both modules and restricts attempt acces
   const begin = '/api/exams/sat-paper-9/start';
   await request(app).post(begin).expect(401);
   const attempt = (await request(app).post(begin).set('Authorization', owner).expect(200)).body.data;
+  assertData('post', '/exams/{id}/start', 200, attempt);
   assert.equal(attempt.questions.length, 66);
   assert.ok(attempt.questions.every((question: { correct?: number }) => question.correct === undefined));
   const path = '/api/exams/attempts/' + attempt.id;
@@ -423,11 +425,13 @@ test('mobile resource contracts use the same users, word index, flashcards, lear
   const api = request(createApp(db, testConfig(), async () => {}));
   const session = async (email:string) => (await api.post('/api/auth/register').send({fullName:'Mobile learner',email,password:'Learning@12345'}).expect(201)).body.data;
   const mine=await session('contract-owner@example.test'), other=await session('contract-learner@example.test');
+  assertData('post', '/auth/register', 201, mine);
   const auth={Authorization:'Bearer '+mine.token}, guest={Authorization:'Bearer '+other.token};
   assert.equal((await api.get('/api/users/me').set(auth).expect(200)).body.data.fullName,'Mobile learner');
   await api.put('/api/users/me').set(auth).send({fullName:'Updated learner',levelId:3}).expect(200);
   assert.equal((await api.get('/api/auth/me').set(auth)).body.data.level,'B1');
   const allWords=(await api.get('/api/words?limit=1').set(auth).expect(200)).body;
+  assertJson('get', '/words', 200, allWords);
   assert.ok(allWords.metadata.total>=147306);
   const exact=(await api.get('/api/words?search=photosynthesis').set(auth).expect(200)).body.data[0];
   assert.equal(exact.word,'photosynthesis'); assert.ok(exact.definition.length>10);
@@ -436,6 +440,8 @@ test('mobile resource contracts use the same users, word index, flashcards, lear
   assert.equal((await api.get('/api/learn/dictionary?page=2&q=nonexistentzzzz').set(auth)).body.data.total,0);
   const deck=(await api.post('/api/flashcard-decks').set(auth).send({title:'Biology',description:'Things that grow'}).expect(201)).body.data;
   const card=(await api.post('/api/flashcards').set(auth).send({deckId:deck.id,word:'leaf',translation:'lá cây'}).expect(201)).body.data;
+  assertData('post', '/flashcard-decks', 201, deck);
+  assertData('post', '/flashcards', 201, card);
   await api.get('/api/flashcard-decks/explore/'+deck.id).expect(404);
   await api.post('/api/flashcard-progress/answer').set(guest).send({cardId:card.id,quality:'good'}).expect(404);
   await api.post('/api/flashcard-progress/answer').set(auth).send({cardId:card.id,quality:'good'}).expect(200);
@@ -454,15 +460,20 @@ test('mobile resource contracts use the same users, word index, flashcards, lear
   await api.post(base+'/assessments').set(guest).send(payload).expect(404);
   const set=(await api.post(base+'/assessments').set(auth).send(payload).expect(201)).body.data;
   const run=(await api.post(base+'/attempts').set(guest).send({assessmentId:set.id}).expect(201)).body.data;
+  assertData('post', '/content-items', 201, item);
+  assertData('post', '/reading-passages/{publicId}/assessments', 201, set);
+  assertData('post', '/reading-passages/{publicId}/attempts', 201, run);
   assert.equal(run.questions[0].options[0].isCorrect,undefined);
   await api.get('/api/reading-attempts/'+run.id).set(auth).expect(404);
   const answer={answers:[{questionId:1,selectedOptionId:1}]};
   const scored=(await api.patch('/api/reading-attempts/'+run.id+'/submit').set(guest).send(answer).expect(200)).body.data;
+  assertData('patch', '/reading-attempts/{publicId}/submit', 200, scored);
   assert.equal(scored.result.score,100);
   await api.patch('/api/reading-attempts/'+run.id+'/submit').set(guest).send({answers:[]}).expect(200);
   assert.equal((await api.get('/api/study/lessons/'+practice.id+'/attempts').set(guest)).body.data.length,1);
   const writing=(await api.get('/api/content-items/explore?contentType=WRITING')).body.data.items[0];
   const draft=(await api.post('/api/writing-prompts/'+writing.id+'/submissions').set(auth).send({originalText:'My first draft.'}).expect(201)).body.data;
+  assertData('post', '/writing-prompts/{publicId}/submissions', 201, draft);
   const path='/api/writing-submissions/'+draft.id;
   await api.patch(path).set(guest).send({originalText:'Other'}).expect(404);
   await api.patch(path).set(auth).send({originalText:'My final draft.'}).expect(200);
@@ -752,7 +763,8 @@ test('Writing review separates admin AI and draft feedback from the result deliv
   const pending = await request(app).get(queue).set(admin).expect(200);
   assert.ok(pending.body.data.items.some((row: { id: string }) => row.id === attemptId));
   await request(app).get(detail).set(learner).expect(403);
-  await request(app).post(detail + '/ai-feedback').set(learner).expect(403);
+  const denied = await request(app).post(detail + '/ai-feedback').set(learner).expect(403);
+  assertJson('post', '/admin/writing/{id}/ai-feedback', 403, denied.body);
   await request(app).post(detail + '/ai-feedback').set(admin).expect(503);
 
   const providerApp = createApp(db, {
@@ -793,6 +805,7 @@ test('Writing review separates admin AI and draft feedback from the result deliv
     });
   });
   const ai = await provider.post(detail + '/ai-feedback').set(admin).expect(200);
+  assertJson('post', '/admin/writing/{id}/ai-feedback', 200, ai.body);
   assert.equal(ai.body.data.aiFeedback.score, 76);
   const aiEnabledDetail = await provider.get(detail).set(admin).expect(200);
   assert.equal(aiEnabledDetail.body.data.available, true);
@@ -809,6 +822,7 @@ test('Writing review separates admin AI and draft feedback from the result deliv
   await request(app).put(detail + '/review').set(learner).send({ ...form, revision: 0 }).expect(403);
   await request(app).put(detail + '/review').set(admin).send({ ...form, score: 103, revision: 0 }).expect(400);
   const saved = await request(app).put(detail + '/review').set(admin).send({ ...form, revision: 0 }).expect(200);
+  assertJson('put', '/admin/writing/{id}/review', 200, saved.body);
   assert.equal(saved.body.data.publishedAt, null);
   const attempts = await request(app).get(lesson + '/attempts').set(learner).expect(200);
   const visible = attempts.body.data.find((item: { id: string }) => item.id === attemptId);
@@ -822,6 +836,7 @@ test('Writing review separates admin AI and draft feedback from the result deliv
     request(app).put(detail + '/review').set(admin).send({ ...form, revision: saved.body.data.revision, publish: true })));
   assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
   const published = await request(app).get(inbox + '/' + attemptId).set(learner).expect(200);
+  assertJson('get', '/writing/results/{id}', 200, published.body);
   assert.equal(published.body.data.review.score, 82);
   assert.equal(published.body.data.review.comment, form.comment);
   assert.equal(published.body.data.review.suggestedText, form.suggestedText);
@@ -858,6 +873,8 @@ test('admin portal lists Writing and Speaking learners and protects submitted au
     .send({ mimeType: 'audio/wav', data: wav.toString('base64') }).expect(201);
   const audioId = media.body.data.id;
   const draft = await request(app).post(route + '/submission').set(learner).send({ audioId, submit: false }).expect(201);
+  assertJson('post', '/study/audio', 201, media.body);
+  assertJson('post', '/study/lessons/{id}/submission', 201, draft.body);
   const speaking = '/api/admin/speaking/' + draft.body.data.id;
   await request(app).get(speaking + '/audio').set(admin).expect(404);
   await request(app).post(route + '/submission').set(learner)
@@ -872,6 +889,8 @@ test('admin portal lists Writing and Speaking learners and protects submitted au
   const list = await request(app).get('/api/admin/learners?q=Portal%20test&skill=SPEAKING').set(admin).expect(200);
   assert.deepEqual(list.body.data.items.map((row: { id: string; speakingCount: number }) => [row.id, row.speakingCount]), [[studentId, 1]]);
   const detail = await request(app).get('/api/admin/learners/' + studentId + '?skill=SPEAKING').set(admin).expect(200);
+  assertJson('get', '/admin/learners', 200, list.body);
+  assertJson('get', '/admin/learners/{id}', 200, detail.body);
   assert.equal(detail.body.data.items[0].id, draft.body.data.id);
   assert.deepEqual(detail.body.data.enrollments.map((row: { skills: string[] }) => row.skills[0]).sort(), ['SPEAKING', 'WRITING']);
 
@@ -890,9 +909,12 @@ test('admin portal lists Writing and Speaking learners and protects submitted au
       : { score: 81, criteria: [], strengths: ['Clear'], improvements: [], segments: [{ second: 1, comment: 'Slow down' }] };
     return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] });
   });
-  await provider.post(speaking + '/ai-feedback').set(admin).expect(200);
-  await provider.post(speaking + '/transcript').set(admin).expect(200);
+  for (const action of ['ai-feedback', 'transcript']) {
+    const response = await provider.post(speaking + '/' + action).set(admin).expect(200);
+    assertJson('post', '/admin/speaking/{id}/' + action, 200, response.body);
+  }
   const analysis = await request(app).get(speaking).set(admin).expect(200);
+  assertJson('get', '/admin/speaking/{id}', 200, analysis.body);
   assert.equal(analysis.body.data.aiFeedback.score, 81);
   assert.equal(analysis.body.data.transcript.segments[0].text, 'Hello there');
   const learnerAttempts = await request(app).get(route + '/attempts').set(learner).expect(200);

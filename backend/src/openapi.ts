@@ -1,9 +1,19 @@
+import { models, model, date, nullable, text, bool, obj, pagination, type Method, type Register, type Schema } from './contracts/schema.js';
+import { adminContracts } from './contracts/admin.js';
+import { catalogContracts } from './contracts/catalog.js';
+import { vocabularyContracts } from './contracts/vocabulary.js';
+import { assessmentContracts, answersInput, run, result, progress } from './contracts/assessments.js';
+import { passageContracts } from './contracts/passage.js';
+import { submissionContracts } from './contracts/submissions.js';
+import { mediaContracts } from './contracts/media.js';
+import { tutorContracts } from './contracts/tutor.js';
 import { cefrLevels } from './progress/learner-level.js';
 import { placementBands } from './progress/placement-bank.js';
 
-type Schema = Record<string, unknown>;
-type Method = 'get' | 'post' | 'put' | 'patch';
 type Operation = {
+  access?: string;
+  contentType?: string;
+  plain404?: boolean;
   summary: string;
   public?: boolean;
   body?: { schema: Schema; required?: boolean };
@@ -65,7 +75,9 @@ function document(method: Method, path: string, operation: Operation) {
     required: true,
     schema:
       name === 'publicId'
-        ? positiveId
+        ? /^(?:\/listening-questions|\/speaking-questions|\/listening-question-options)\//.test(path)
+          ? { ...positiveId, maximum: Number.MAX_SAFE_INTEGER }
+          : positiveId
         : name === 'draftTask'
           ? choice(...revision)
           : name === 'preparationTask'
@@ -91,25 +103,33 @@ function document(method: Method, path: string, operation: Operation) {
     ...(operation.ai ? [429, 502, 503] : []),
   ]);
   paths[path] ??= {};
+  if (paths[path][method]) throw new Error(`Duplicate operation: ${method} ${path}`);
   paths[path][method] = {
     summary: operation.summary,
+    ...(operation.access && { description: operation.access }),
     ...(operation.public && { security: [] }),
     parameters: [...parameters, ...(operation.parameters ?? [])],
     ...(operation.body && {
-      requestBody: { required: operation.body.required !== false, content: json(operation.body.schema) },
+      requestBody: { required: operation.body.required !== false, content: { [operation.contentType ?? 'application/json']: { schema: operation.body.schema } } },
     }),
     responses: Object.fromEntries(
       [...statuses].map((status) => [
         String(status),
         status < 400
           ? { description: status === 201 ? 'Đã tạo' : 'Thành công', content: operation.raw ?? json(response) }
-          : { $ref: '#/components/responses/Error' },
+          : status === 404 && operation.plain404
+            ? { description: 'Không có bản ghi', content: { 'text/plain': { schema: string } } }
+            : { $ref: '#/components/responses/Error' },
       ]),
     ),
   };
 }
 
 const email = { type: 'string', format: 'email' };
+const profile = model('Account', obj({
+  id: string, name: string, email, role: choice('LEARNER', 'ADMIN'), level: string,
+  nativeLang: string, targetLang: string, createdAt: date, preferences: {}, onboardedAt: nullable(date),
+}, { fullName: string }));
 const credentials = object(
   {
     email,
@@ -134,29 +154,27 @@ document('post', '/auth/register', {
   summary: 'Đăng ký',
   public: true,
   statuses: [201, 409, 429],
-  body: requestBody(
-    object(
-      {
-        email,
-        password: { ...string, minLength: 8 },
-        name: { ...string, minLength: 2, maxLength: 60 },
-        supportsRefresh: { type: 'boolean' },
-      },
-      ['name', 'email', 'password'],
-    ),
-  ),
+  body: requestBody({
+    ...obj({ email, password: { ...string, minLength: 8 } }, {
+      name: text(60, 2), fullName: text(60, 2), supportsRefresh: bool,
+    }),
+    anyOf: [{ required: ['name'] }, { required: ['fullName'] }],
+  }),
+  access: 'Tên lấy từ name hoặc fullName. Mật khẩu tối đa 72 byte UTF-8.',
   response: reference('Session'),
 });
 document('post', '/auth/forgot-password', {
   summary: 'Yêu cầu mã đặt lại mật khẩu',
   public: true,
   statuses: [200, 429],
+  response: obj({ message: string }),
   body: requestBody(object({ email: { ...string, format: 'email' } })),
 });
 document('post', '/auth/reset-password', {
   summary: 'Đặt lại mật khẩu bằng mã xác nhận',
   public: true,
   statuses: [200, 429],
+  response: obj({ message: string }),
   body: requestBody(
     object({
       email: { ...string, format: 'email' },
@@ -262,22 +280,7 @@ document('post', '/study/attempts/{id}/feedback', {
   ai: true,
   statuses: [200, 409],
 });
-document('get', '/admin/speaking', { summary: 'Hàng chấm Speaking của giáo viên', statuses: [200, 403] });
-document('get', '/admin/speaking/{id}', { summary: 'Bài nói và đánh giá dành cho giáo viên', statuses: [200, 403, 404] });
 const placementBand = choice(...placementBands);
-for (const mode of ['speaking', 'writing']) document('put', '/admin/' + mode + '/{id}/review', {
-  summary: 'Lưu nháp hoặc gửi điểm. Giáo viên chọn placementBand khi gửi kết quả bài đầu vào.',
-  statuses: [200, 403, 404, 409],
-  body: requestBody(object({
-    score: { ...integer, minimum: 0, maximum: 100 },
-    comment: string,
-    criteria: array(object({ name: string, score: integer, comment: string })),
-    suggestedText: string,
-    placementBand,
-    revision: integer,
-    publish: { type: 'boolean' },
-  }, ['score', 'comment', 'revision'])),
-});
 const productivePlacement = object({
   status: choice('missing', 'pending', 'reviewed'),
   level: { oneOf: [placementBand, { type: 'null' }] },
@@ -312,8 +315,6 @@ document('post', '/placement/speaking', {
   summary: 'Bổ sung bản ghi Speaking đã tải lên bằng tài khoản này',
   statuses: [200, 409], body: requestBody(object({ audioId: string })), response: placementResult,
 });
-document('get', '/speaking/results', { summary: 'Kết quả Speaking đã gửi cho học viên', parameters: [page] });
-document('get', '/speaking/results/{id}', { summary: 'Phiếu chấm và mã bản ghi của học viên', statuses: [200, 404] });
 document('get', '/learn/dictionary', {
   summary: 'Tra từ tiếng Anh. Khi có page, trả về danh sách phân trang.',
   parameters: [query, page],
@@ -334,19 +335,33 @@ document('post', '/learn/cards/{id}/review', {
   statuses: [200, 404, 409],
   body: requestBody(object({ answer: choice('again', 'hard', 'good', 'easy') })),
 });
+const examSummary = model('ExamSummary', obj({
+  id: string, title: string, tags: array(string), durationMin: integer, questions: integer,
+}, { paper: sampleObject }));
+const examAttempt = model('ExamAttempt', obj({
+  id: string, examId: string, title: string, savedSet: bool, audio: nullable(string), passage: string,
+  answers: array(integer), revision: integer, expiresAt: date, serverTime: date,
+  correct: nullable(integer), submittedAt: nullable(date),
+  questions: array(obj({ prompt: string, options: array(string) }, {
+    recording: obj({ audio: string, sourceUrl: string, license: obj({ name: string, url: string }) }),
+    context: string, correct: integer, explanation: string,
+  })),
+}, { paper: sampleObject }));
 document('get', '/exams', {
   summary: 'Danh sách đề thi và quiz',
   public: true,
-  response: array(sampleObject),
+  response: array(examSummary),
 });
-document('post', '/exams/{id}/start', { summary: 'Bắt đầu hoặc mở lại lượt thi', statuses: [200, 404, 503] });
+document('post', '/exams/{id}/start', { summary: 'Bắt đầu hoặc mở lại lượt thi', response: examAttempt, statuses: [200, 404, 503] });
 document('put', '/exams/attempts/{id}/answers', {
   summary: 'Lưu đáp án. Nếu revision đã cũ, trả lại lượt hiện tại',
   statuses: [200, 404],
+  access: 'Chỉ số câu hỏi và lựa chọn bắt đầu từ 0. Lấy revision từ lượt gần nhất.',
+  response: examAttempt,
   body: requestBody(object({ question: integer, choice: integer, revision: integer })),
 });
 document('post', '/exams/attempts/{id}/submit', {
-  summary: 'Nộp đề và nhận điểm',
+  summary: 'Nộp đề và nhận điểm', response: examAttempt,
   statuses: [200, 404],
 });
 
@@ -367,7 +382,7 @@ document('post', '/journey/advance', { summary: 'Mở trình độ kế tiếp s
 document('get', '/me/courses', { summary: 'Tìm khóa học ở trình độ hiện tại', parameters: [query, page] });
 document('get', '/me/categories', { summary: 'Danh mục có khóa học ở trình độ hiện tại' });
 
-document('get', '/auth/me', { summary: 'Hồ sơ của phiên đăng nhập hiện tại' });
+document('get', '/auth/me', { summary: 'Hồ sơ của phiên đăng nhập hiện tại', response: profile });
 document('post', '/auth/logout', { summary: 'Thu hồi phiên làm mới', public: true,
   body: requestBody(object({ refreshToken: string })), response: object({ signedOut: { const: true } }) });
 document('get', '/auth/social/providers', { summary: 'Các nhà cung cấp OAuth đang bật', public: true, response: array(string) });
@@ -382,6 +397,12 @@ document('post', '/study/lessons/{id}/assessment', {
 document('post', '/study/lessons/{id}/submission', {
   summary: 'Lưu nháp hoặc nộp Writing (text) hay Speaking (audioId). Gửi attemptId khi cập nhật nháp.',
   statuses: [200, 201, 404, 409, 413],
+  access: 'Khi nộp cần text cho Writing hoặc audioId thuộc người nộp cho Speaking. Chỉ sửa được nháp của mình.',
+  response: model('StudySubmission', obj({
+    id: string, publicId: positiveId, lessonId: string, userId: string, state: choice('DRAFT', 'SUBMITTED'),
+    mode: choice('SPEAKING', 'WRITING'), response: obj({ text: string }, { audioId: string, assignment: string }),
+    score: nullable(integer), submittedAt: nullable(date), completedAt: nullable(date), createdAt: date, updatedAt: date,
+  })),
   body: requestBody(object({ text: { ...string, maxLength: 15000 }, audioId: string,
     attemptId: string, submit: { type: 'boolean' } }, ['submit'])),
 });
@@ -397,40 +418,58 @@ document('get', '/study/audio/{id}', {
 });
 for (const skill of ['reading', 'listening']) {
   const root = skill === 'reading' ? '/reading-passages/{publicId}' : '/listening-audios/{publicId}';
-  document('get', root + '/assessments', { summary: 'Danh sách bộ câu hỏi ' + skill, response: array(sampleObject), statuses: [200, 404] });
-  document('get', root + '/attempts/mine', { summary: 'Lịch sử lượt làm ' + skill, response: array(sampleObject), statuses: [200, 404] });
-  document('post', root + '/attempts', { summary: 'Tạo lượt với bản chụp bộ câu hỏi ' + skill,
+  document('get', root + '/assessments', { summary: 'Danh sách bộ câu hỏi ' + skill, response: array(reference('AssessmentSummary')), statuses: [200, 404] });
+  document('get', root + '/attempts/mine', { summary: 'Lịch sử lượt làm ' + skill, response: array(run),
+    parameters: [{ in: 'query', name: 'limit', schema: pagination(30).limit }], statuses: [200, 404] });
+  document('post', root + '/attempts', { summary: 'Tạo lượt với bản chụp bộ câu hỏi ' + skill, response: run,
     statuses: [201, 404, 409], body: { required: false, schema: object({ assessmentId: positiveId }, []) } });
   const attempt = '/' + skill + '-attempts/{publicId}';
-  document('get', attempt, { summary: 'Đọc lượt làm ' + skill + ' của người đăng nhập', statuses: [200, 404] });
-  const answers = array(object({ questionId: positiveId, selectedOptionId: positiveId, answerText: string }, ['questionId']));
+  document('get', attempt, { summary: 'Đọc lượt làm ' + skill + ' của người đăng nhập', response: result, statuses: [200, 404] });
   for (const action of ['answers', 'submit']) {
     document('patch', attempt + '/' + action, {
       summary: (action === 'answers' ? 'Lưu lựa chọn ' : 'Nộp và chấm theo bản chụp ') + skill,
-      statuses: [200, 404, 409], body: { required: false, schema: object({ answers }, []) },
+      statuses: [200, 404, 409], body: { required: false, schema: answersInput },
+      response: action === 'answers' ? progress : result,
     });
   }
 }
-document('get', '/admin/learners', { summary: 'Giáo viên lọc học viên', parameters: [query, page,
-  { in: 'query', name: 'skill', schema: choice('SPEAKING', 'WRITING') }], statuses: [200, 403] });
-document('get', '/admin/learners/{id}', { summary: 'Hồ sơ và các lượt đã nộp của học viên', statuses: [200, 403, 404] });
-document('get', '/admin/writing', { summary: 'Hàng chấm Writing', statuses: [200, 403] });
-document('get', '/admin/writing/{id}', { summary: 'Bài viết và nhận xét nội bộ cho giáo viên', statuses: [200, 403, 404] });
-document('get', '/writing/results', { summary: 'Kết quả Writing đã công bố của học viên', parameters: [page] });
-document('get', '/writing/results/{id}', { summary: 'Kết quả Writing đã công bố', statuses: [200, 404] });
-document('get', '/admin/speaking/{id}/audio', { summary: 'Giáo viên nghe bản ghi đã nộp', statuses: [200, 403, 404, 502, 503],
-  raw: { 'audio/*': { schema: { type: 'string', format: 'binary' } } } });
-document('get', '/exams/history', { summary: 'Lịch sử đề thi và Mini Quiz', response: array(sampleObject) });
-document('get', '/exams/{id}', { summary: 'Thông tin đề trước khi làm', public: true, statuses: [200, 404] });
-document('get', '/exams/attempts/{id}', { summary: 'Tiếp tục lượt thi và chấm khi quá hạn', statuses: [200, 404] });
+document('get', '/exams/history', { summary: 'Lịch sử đề thi và Mini Quiz',
+  response: array(obj({ id: string, examId: string, title: string, correct: nullable(integer), total: integer, startedAt: date })) });
+document('get', '/exams/{id}', { summary: 'Thông tin đề trước khi làm', response: examSummary, public: true, statuses: [200, 404] });
+document('get', '/exams/attempts/{id}', { summary: 'Tiếp tục lượt thi và chấm khi quá hạn', response: examAttempt, statuses: [200, 404] });
 document('get', '/learn/decks/{id}', { summary: 'Thẻ và lịch ôn của tài khoản hiện tại', statuses: [200, 404] });
 document('post', '/learn/decks/{id}/clone', { summary: 'Sao chép thẻ sang bộ riêng, không sao chép lịch ôn', statuses: [201, 404] });
 document('get', '/words', {
-  summary: 'Tra từ tiếng Anh trong WordNet', parameters: [page, { in: 'query', name: 'search', schema: string }],
-  raw: json(object({ data: array(sampleObject), metadata: object({ page: integer, limit: integer, total: integer, totalPages: integer }) })),
+  summary: 'Tra từ tiếng Anh trong WordNet', parameters: [
+    { in: 'query', name: 'page', schema: { ...pagination(20).page, maximum: 200000 } },
+    { in: 'query', name: 'limit', schema: pagination(20).limit },
+    { in: 'query', name: 'search', schema: text(120) },
+    { in: 'query', name: 'languageCode', schema: { ...string, default: 'en' } },
+    { in: 'query', name: 'level', schema: integer },
+  ],
+  access: 'Chọn en và bỏ qua level để nhận danh sách từ.',
+  raw: json(object({ data: array(reference('DictionaryEntry')), metadata: object({ page: integer, limit: integer, total: integer, totalPages: integer }) })),
 });
 document('post', '/ai/visual-vocabulary', { summary: 'Nhận dạng từ vựng trong ảnh JPEG', ai: true,
   body: requestBody(object({ image: string })), response: object({ items: array(sampleObject) }) });
+
+const add: Register = (method, path, summary, response, opts = {}) => {
+  document(method, path, {
+    summary, response, public: opts.public, access: opts.access, ai: opts.ai,
+    statuses: opts.statuses ?? (path.includes('{publicId}') ? [200, 404] : [200]),
+    parameters: Object.entries(opts.query ?? {}).map(([name, schema]) => ({ in: 'query', name, schema })),
+    body: opts.input && { schema: opts.input, required: !opts.optional },
+    contentType: opts.contentType, raw: opts.raw, plain404: opts.plain404,
+  });
+};
+adminContracts(add);
+catalogContracts(add);
+vocabularyContracts(add);
+assessmentContracts(add);
+passageContracts(add);
+submissionContracts(add);
+mediaContracts(add);
+tutorContracts(add);
 
 export const openApiDocument = {
   openapi: '3.1.0',
@@ -438,7 +477,7 @@ export const openApiDocument = {
     title: 'AstraLingo API',
     version: '1.0.0',
     description:
-      'Hợp đồng của các luồng chính và công cụ viết, nghe. Danh sách đầy đủ đường dẫn tương thích di động nằm trong backend/test/mobile-routes.json.',
+      'Hợp đồng API học viên, giáo viên và các tài nguyên di động. Danh sách đầy đủ đường dẫn tương thích di động nằm trong backend/test/mobile-routes.json.',
   },
   servers: [{ url: '/api' }],
   security: [{ bearerAuth: [] }],
@@ -446,7 +485,10 @@ export const openApiDocument = {
   components: {
     securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
     schemas: {
-      Session: object({ user: sampleObject, token: string, refreshToken: string }, ['user', 'token']),
+      ...models,
+      Session: obj({
+        user: profile, token: string, refreshToken: string, expiresAt: integer,
+      }, { id: string }),
       Page: object({ items: array(sampleObject), hasMore: { type: 'boolean' } }),
       TutorReply: object({ text: string }),
       Word: object({ word: string, meaning: string, example: { type: ['string', 'null'] } }, [
